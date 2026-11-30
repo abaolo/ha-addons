@@ -31,6 +31,10 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
 - Ulkolämpötila: Ilmatieteen laitoksen avoin data (`opendata.fmi.fi`, ei avainta, asetus `saa_paikka`, oletus `koti` = HA:n `zone.home`), päivän
   keski/min/max tunneittaisesta t2m:stä (koordinaateilla havainnot bbox-alueelta, ennuste latlon; lähin asema; UTC-palat 144 h, puolitus "Too long" -virheellä) tilastoon `whatsapp_agent:ulkolampotila` ja `/data/lampotila.json`; ennuste ~10 pv. `energia_arvio`
   sovittaa kWh = perus + kerroin × max(0, 17 °C − T) ja ennustaa kulutuksen. Sisälämpötilat HA:n antureista.
+- Arkiostokset (tilaus 2 vk välein = reseptilistat + arkiostokset): `skaupat_arkiehdotus` laskee koodissa
+  (`arki_suggest`) tilaushistoriasta (`ostokset/tilaukset/*.json`) ryhmittäin kulutustahdin (6 viim. ostoa),
+  säännöllisyyden, varaston tilauspäivänä ja kausituotteet; reseptilistojen EANit pois, ellei >60 % tilauksista
+  tai `arki`. Ryhmät ja palaute `ostokset/arkiostokset.json` (`skaupat_arkiryhmat`, `skaupat_arkipalaute`).
 - Tiedostot: `/share/agent` (reseptit/, asetukset/, ruokalistat/, saapuneet/, ostokset/).
 - Keskusteluhistoria: `/data/historia/` (säilyy uudelleenkäynnistyksissä ja päivityksissä). Lyhennys koon mukaan
   (`MAX_HISTORY_CHARS`): ensin vanhojen vuorojen työvaiheet tiivistetään, vasta sitten vanhimmat vuorot pois.
