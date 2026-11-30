@@ -1389,13 +1389,15 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
             ean = str(it.get("ean") or "")
             name = it.get("nimi") or ean
             key = groups_map.get(ean) or name
-            g = groups.setdefault(key, {"buys": {}, "eans": {}, "names": {}, "units": []})
+            g = groups.setdefault(key, {"buys": {}, "eans": {}, "names": {}, "units": [], "last_ean": {}})
             g["buys"][day] = g["buys"].get(day, 0.0) + float(it.get("maara") or 0)
+            g["last_ean"][ean] = max(g["last_ean"].get(ean, day), day)
             g["eans"][ean] = g["eans"].get(ean, 0) + 1
             g["names"][ean] = name
             g["units"].append(float(it.get("maara") or 0))
-    sure, maybe, season, enough = [], [], [], []
+    sure, maybe, season, enough, stopped = [], [], [], [], []
     grouped_any = bool(groups_map)
+    full_year = (order_dates[-1] - order_dates[0]).days >= 330  # kausivaihtelun voi päätellä vasta vuoden datasta
     for key, g in groups.items():
         days = sorted(g["buys"])
         n = len(days)
@@ -1410,7 +1412,8 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
         raw = [g["buys"][d] for d in days]
         typical = sorted(raw)[len(raw) // 2]
         qtys = [min(q, 2 * typical) for q in raw]  # yksittäinen poikkeava määrä ei vääristä kulutusta
-        fav = sorted(g["eans"].items(), key=lambda x: -x[1])
+        # Uusin ostettu tuote ensin (esim. vaippakoko tai leipämerkki vaihtunut), sitten useimmin ostetut
+        fav = sorted(g["eans"].items(), key=lambda x: (x[0] != max(g["last_ean"], key=g["last_ean"].get), -x[1]))
         fav_txt = ", ".join(f"{g['names'][e]} (EAN {e}, {c}×)" for e, c in fav[:3])
         days_since = (order_day - last).days
         months = {d.month for d in days}
@@ -1419,7 +1422,14 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
             season.append(f"- {key}: {fav_txt}; viimeksi {last:%d.%m.%Y} {qtys[-1]:g} kpl")
             continue
         if n < 2:
-            continue
+            continue  # kertaostos (esim. yhden ruoan tai leipomuksen erikoistuote)
+        if full_year and n >= 3 and not ({order_day.month, order_day.month % 12 + 1, (order_day.month - 2) % 12 + 1}
+                                         & months):
+            continue  # kausituote, jonka kausi ei ole nyt (esim. jäätelö kesällä)
+        missed = sum(1 for d in order_dates if last < d < order_day)  # tilaukset viimeisen oston jälkeen
+        if missed >= 3 and missed >= 2.5 / share:
+            stopped.append(f"{key} (viimeksi {last:%d.%m.}, sen jälkeen {missed} tilausta ilman)")
+            continue  # ostaminen lopetettu (merkki vaihtui, ei enää tarvita)
         k = min(n, 6)  # kulutustahti viimeisistä ostoista (vanhat tauot eivät vääristä)
         span = (last - days[-k]).days
         rate = sum(qtys[-k:-1]) / span if span > 0 else 0.0
@@ -1441,11 +1451,12 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
                 sure.append((share, f"- {key} × {qty:g}: {fav_txt} ({why})"))
             else:
                 enough.append(f"{key} (riittää, {why})")
-        elif share >= 0.2:
+        elif share >= 0.2 and (n >= 3 or days_since <= 60):  # kaksi vanhaa ostoa on sattumaa, ei tapa
             gaps = [(b - a).days for a, b in zip(days, days[1:])]
             gap = sorted(gaps)[len(gaps) // 2]
-            if 0.9 * gap <= days_since <= 3 * gap:  # yli 3 ostoväliä ostamatta: ostaminen lopetettu
-                maybe.append((share, f"- {key} × {typical:g}: {fav_txt} (satunnainen, ostoväli ~{gap} pv, "
+            if 0.9 * gap <= days_since <= 3 * gap:
+                kind = "uusi tuote, ostettu 2 kertaa" if n == 2 else "satunnainen"
+                maybe.append((share, f"- {key} × {typical:g}: {fav_txt} ({kind}, ostoväli ~{gap} pv, "
                                      f"viimeksi {last:%d.%m.})"))
     sure.sort(key=lambda x: -x[0])
     maybe.sort(key=lambda x: -x[0])
@@ -1461,13 +1472,18 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
         lines += ["", "KAUSI (ostettu samaan aikaan aiempina vuosina):"] + season
     if enough:
         lines += ["", "Riittää vielä (ei ehdoteta): " + "; ".join(enough[:15])]
+    if stopped:
+        lines += ["", "Ei ehdoteta, ostaminen näyttää loppuneen: " + "; ".join(stopped[:15])
+                  + ". Jos jokin tarvitaan taas, merkitse skaupat_arkipalaute (osteta_taas)."]
     if special_notes:
         lines += ["", "Erikoistilaukset, joita ei käytetty laskennassa: " + "; ".join(special_notes)
                   + ". Jos jokin oli tavallinen tilaus, merkitse se skaupat_arkipalaute-työkalulla (normaali_tilaus)."]
     if not grouped_any:
         lines += ["", "Huom: tuotteita ei ole vielä ryhmitelty, joten saman tarpeen eri tuotteet (esim. jogurttien "
                       "maut, eri leivät) lasketaan erikseen. Ryhmittele ne skaupat_arkiryhmat-työkalulla ja laske uudelleen."]
-    lines += ["", "Kysy käyttäjältä tarkennukset (on vielä kotona, vieraita, ei tarvita) ja tallenna ne "
+    lines += ["", "Erikoistuotteet (ostettu tiettyyn tilanteeseen, ei arkeen) poistetaan ehdotuksista pysyvästi: "
+                  "skaupat_arkipalaute ei_osteta.",
+              "Kysy käyttäjältä tarkennukset (on vielä kotona, vieraita, ei tarvita) ja tallenna ne "
                   "skaupat_arkipalaute-työkalulla. Lisää lopuksi valitut tuotteet EAN-koodeilla tilauksen listalle."]
     return "\n".join(lines)
 
