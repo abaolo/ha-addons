@@ -1322,17 +1322,49 @@ def arki_round(x: float, typical: float) -> float:
     return float(max(1, math.ceil(x - 0.15)))
 
 
-def arki_suggest(history: list[dict], recipe_eans: set, settings: dict, order_day, interval: int = 14,
+RECIPE_MATCH = 0.6  # resepti katsotaan tilatuksi, kun tilauksessa on näin suuri osa sen listan tuotteista
+
+
+def arki_daily_items(order: dict, recipe_lists: list[dict]) -> tuple[list[dict], list[int]]:
+    """Tilauksen tuotteet ilman siinä tilattujen reseptien osuutta. Palauttaa (tuotteet, tunnistettujen listojen indeksit)."""
+    qty: dict[str, float] = {}
+    for it in order.get("tuotteet") or []:
+        ean = str(it.get("ean") or "")
+        qty[ean] = qty.get(ean, 0.0) + float(it.get("maara") or 0)
+    matched = []
+    for idx, lst in enumerate(recipe_lists):
+        if len(lst) >= 3 and sum(1 for e in lst if qty.get(e, 0) > 0) / len(lst) >= RECIPE_MATCH:
+            matched.append(idx)
+            for e, q in lst.items():
+                if e in qty:
+                    qty[e] = max(0.0, qty[e] - q)
+    out, seen = [], set()
+    for it in order.get("tuotteet") or []:
+        ean = str(it.get("ean") or "")
+        if ean in seen:
+            continue
+        seen.add(ean)
+        if qty.get(ean, 0) > 0.01:
+            out.append({**it, "maara": round(qty[ean], 3)})
+    return out, matched
+
+
+def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, order_day, interval: int = 14,
                  factor: float = 1.0) -> str:
+    """recipe_lists: reseptien ostoslistat muodossa {EAN: määrä}."""
+    recipe_eans = {e for lst in recipe_lists for e in lst}
     if len(history) < 3:
         return ("Tilaushistoriaa on liian vähän (alle 3 tilausta). Hae tilaukset ensin (skaupat_paivita_kulutus) "
                 "tai kokoa arkiostokset käyttäjän kanssa.")
     groups_map = settings["ryhmat"]
     order_dates = sorted({datetime.fromisoformat(o["paiva"]).date() for o in history})
     groups: dict[str, dict] = {}
+    recipe_orders = 0
     for o in history:
         day = datetime.fromisoformat(o["paiva"]).date()
-        for it in o.get("tuotteet") or []:
+        daily, matched = arki_daily_items(o, recipe_lists)
+        recipe_orders += bool(matched)
+        for it in daily:
             ean = str(it.get("ean") or "")
             name = it.get("nimi") or ean
             key = groups_map.get(ean) or name
@@ -1392,8 +1424,9 @@ def arki_suggest(history: list[dict], recipe_eans: set, settings: dict, order_da
     maybe.sort(key=lambda x: -x[0])
     lines = [f"Arkiostosehdotus tilaukselle {order_day:%d.%m.%Y} (seuraava tilaus {interval} pv myöhemmin"
              + (f", kerroin {factor:g}" if factor != 1 else "") + f"), laskettu {len(history)} tilauksesta "
-             f"({order_dates[0]:%d.%m.%Y}–{order_dates[-1]:%d.%m.%Y}). Reseptilistojen tuotteet on jätetty pois, "
-             "paitsi jos ne ovat yli 60 %:ssa tilauksista tai merkitty arjeksi.",
+             f"({order_dates[0]:%d.%m.%Y}–{order_dates[-1]:%d.%m.%Y}). Vanhoista tilauksista on vähennetty niissä "
+             f"tilattujen reseptien osuus ({recipe_orders} tilauksessa tunnistettiin reseptilistoja), ja pelkät "
+             "reseptituotteet on jätetty pois, paitsi jos ne ovat yli 60 %:ssa tilauksista tai merkitty arjeksi.",
              "", "VARMAT (säännöllinen, loppuu ennen seuraavaa tilausta):"]
     lines += [s for _, s in sure] or ["- ei mitään"]
     lines += ["", "HARKITSE (satunnainen, ostoväli kulunut):"] + ([s for _, s in maybe] or ["- ei mitään"])
@@ -1449,13 +1482,20 @@ async def arki_tool(name: str, args: dict) -> str:
         arki_save(settings)
         return msg
     # skaupat_arkiehdotus: haetaan uudet tilaukset ja reseptilistat, jos S-kaupat on käytettävissä
-    note, recipe_eans = "", set()
+    note, recipe_lists = "", []
     try:
         store = await sk_store_id()
         await sk_update_consumption(store, 10)
         own = set(sk_state().get("own_lists") or [])  # agentin luomat tilauslistat eivät ole reseptejä
-        recipe_eans = {str(i.get("ean")) for lst in await sk_lists(store) if lst.get("id") not in own
-                       for i in lst.get("items") or []}
+        for lst in await sk_lists(store):
+            if lst.get("id") in own:
+                continue
+            items: dict[str, float] = {}
+            for i in lst.get("items") or []:
+                if i.get("ean"):
+                    items[str(i["ean"])] = items.get(str(i["ean"]), 0.0) + float(i.get("quantity") or 1)
+            if items:
+                recipe_lists.append(items)
     except Exception as e:
         note = (f"\n(S-kauppoihin ei saatu yhteyttä: {sk_login_help(e) if isinstance(e, SKaupatError) else e}. "
                 "Ehdotus on laskettu tallennetuista tilauksista, eikä reseptilistoja voitu tarkistaa.)")
@@ -1465,7 +1505,7 @@ async def arki_tool(name: str, args: dict) -> str:
         return "Tilauspäivä muodossa YYYY-MM-DD."
     interval = max(3, min(int(args.get("vali") or 14), 60))
     factor = max(0.3, min(float(args.get("kerroin") or 1), 3))
-    return arki_suggest(arki_history(), recipe_eans, settings, day, interval, factor) + note
+    return arki_suggest(arki_history(), recipe_lists, settings, day, interval, factor) + note
 
 
 async def skaupat_tool(name: str, args: dict) -> str:
