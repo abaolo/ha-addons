@@ -1453,7 +1453,9 @@ async def arki_tool(name: str, args: dict) -> str:
     try:
         store = await sk_store_id()
         await sk_update_consumption(store, 10)
-        recipe_eans = {str(i.get("ean")) for lst in await sk_lists(store) for i in lst.get("items") or []}
+        own = set(sk_state().get("own_lists") or [])  # agentin luomat tilauslistat eivät ole reseptejä
+        recipe_eans = {str(i.get("ean")) for lst in await sk_lists(store) if lst.get("id") not in own
+                       for i in lst.get("items") or []}
     except Exception as e:
         note = (f"\n(S-kauppoihin ei saatu yhteyttä: {sk_login_help(e) if isinstance(e, SKaupatError) else e}. "
                 "Ehdotus on laskettu tallennetuista tilauksista, eikä reseptilistoja voitu tarkistaa.)")
