@@ -40,6 +40,8 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
   rajataan 2× mediaaniin; rivikohtainen luotettavuus (ostokerrat, osuus tilauksista, määrien vaihtelu).
   Ei ehdoteta: kertaostokset, 2 vanhaa ostoa, lopetetut (≥3 ja ≥2,5/osuus tilausta ilman), kauden ulkopuoliset
   (vasta vuoden datalla), `pois`. Ryhmän sisällä uusin ostettu EAN ensin (esim. vaippakoko vaihtunut). Ryhmät ja palaute `ostokset/arkiostokset.json` (`skaupat_arkiryhmat`, `skaupat_arkipalaute`).
+  Ehdotuksen alkuun toimitusjakson ruokalista (`menu_for`: ruokalistat/VVVV-vkoNN-NN.md, jakso alkaa toimitus-
+  tai seuraavalla viikolla), jotta sovitut ruoat tulevat tilaukseen; sovittu ruokalista tallennetaan heti.
 - Tiedostot: `/share/agent` (reseptit/, asetukset/, ruokalistat/, saapuneet/, ostokset/).
 - Keskusteluhistoria: `/data/historia/` (säilyy uudelleenkäynnistyksissä ja päivityksissä). Lyhennys koon mukaan
   (`MAX_HISTORY_CHARS`): ensin vanhojen vuorojen työvaiheet tiivistetään, vasta sitten vanhimmat vuorot pois.

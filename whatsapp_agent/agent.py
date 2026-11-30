@@ -172,8 +172,9 @@ def system_prompt() -> str:
         "näytät sen, ja näytä ehdotuksessa jokaisen ruoan pääraaka-aine ja lisuke. Pysyvät toiveet: kun "
         "käyttäjä sanoo, ettei halua jotain ruokaa ('poista', 'ei enää', 'ei tätä') tai kertoo muun pysyvän "
         "toiveen, kirjaa se heti tiedostoon asetukset/ruokamieltymykset.md (append_file), jotta se säilyy "
-        "myös keskustelun jälkeen. Tallenna "
-        "valmis lista kansioon ruokalistat aina muodossa ruokalistat/VVVV-vkoNN-NN.md (esim. "
+        "myös keskustelun jälkeen. Kun ruoista on sovittu (myös keskustelussa ehdotettu ja käyttäjän hyväksymä "
+        "tai muokkaama lista), tallenna se heti, ilman erillistä pyyntöä, "
+        "kansioon ruokalistat aina muodossa ruokalistat/VVVV-vkoNN-NN.md (esim. "
         "ruokalistat/2026-vko46-47.md); samalle ajanjaksolle on vain yksi tiedosto, joten muutokset ja korvaavat "
         "listat kirjoitetaan saman tiedoston päälle, ja ylimääräiset tiedostot poistetaan delete_file-työkalulla. Lähetä "
         "WhatsAppiin tiivis yhteenveto. Tarjoudu lisäämään ainekset ostoslistaan "
@@ -203,8 +204,10 @@ def system_prompt() -> str:
         "arviota) ja asetukset/ruokalajit.md:hen, jos se on olemassa, ja kerro, mitkä ruoat lisättiin.\n"
         "Tilaus tehdään kahden viikon välein: kierrätettävien ruokien reseptilistat ja niiden ulkopuoliset "
         "arkiostokset. Arkiostokset ehdottaa skaupat_arkiehdotus (laskettu koodissa tilaushistoriasta; älä "
-        "arvioi itse kulutus.md:stä). Tilauksen kokoaminen: 1) hae valittuja ruokia vastaavat ostoslistat, "
-        "2) aja skaupat_arkiehdotus ja esitä Varmat ja Harkitse tiiviisti, lisää Home Assistantin ostoslistan "
+        "arvioi itse kulutus.md:stä). Tilauksen kokoaminen: 0) aja ensin skaupat_arkiehdotus: sen alussa on "
+        "toimitusjakson ruokalista; ota tilaukseen kaikki sen ruoat (ja keskustelussa myöhemmin sovitut muutokset) "
+        "ja varmista ne käyttäjältä, 1) hae näitä ruokia vastaavat ostoslistat, "
+        "2) esitä arkiehdotuksen Varmat ja Harkitse tiiviisti, lisää Home Assistantin ostoslistan "
         "tuotteet (etsi niille tuote skaupat_hae_tuote-työkalulla), kysy tarkennukset ja tallenna palaute "
         "skaupat_arkipalaute-työkalulla, 3) kun käyttäjä on vahvistanut, luo yksi lista, jossa "
         "saman tuotteen määrät on yhdistetty (myöhemmät lisäykset samalle listalle skaupat_lisaa_listaan), ja lähetä yhteenveto (tuotteet, määrät, arvioitu summa, puuttuvat). "
@@ -1488,6 +1491,28 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
     return "\n".join(lines)
 
 
+def menu_for(day) -> str:
+    """Toimitusjakson ruokalista (ruokalistat/VVVV-vkoNN-NN.md), muuten tuorein alle 3 viikkoa vanha lista."""
+    folder = safe_path("ruokalistat")
+    if not folder.exists():
+        return ""
+    year, week = day.isocalendar()[0], day.isocalendar()[1]
+    best = None
+    for f in folder.glob("*.md"):
+        m = re.match(r"(\d{4})-vko(\d+)(?:-(\d+))?", f.stem)
+        if not m:
+            continue
+        y, a, b = int(m.group(1)), int(m.group(2)), int(m.group(3) or m.group(2))
+        if y == year and a <= week + 1 and b >= week:  # jakso alkaa toimitusviikolla tai sitä seuraavalla
+            return f"{f.relative_to(FILES_ROOT)}:\n" + f.read_text(encoding="utf-8")[:2500]
+        if best is None or f.stat().st_mtime > best.stat().st_mtime:
+            best = f
+    if best and (datetime.now().timestamp() - best.stat().st_mtime) < 21 * 86400:
+        return (f"{best.relative_to(FILES_ROOT)} (ei täsmää toimitusviikkoon, tuorein lista):\n"
+                + best.read_text(encoding="utf-8")[:2500])
+    return ""
+
+
 async def arki_tool(name: str, args: dict) -> str:
     settings = arki_settings()
     if name == "skaupat_arkiryhmat":
@@ -1568,7 +1593,12 @@ async def arki_tool(name: str, args: dict) -> str:
         return "Tilauspäivä muodossa YYYY-MM-DD."
     interval = max(3, min(int(args.get("vali") or 14), 60))
     factor = max(0.3, min(float(args.get("kerroin") or 1), 3))
-    return arki_suggest(arki_history(), recipe_lists, settings, day, interval, factor) + note
+    menu = menu_for(day)
+    menu_txt = ("RUOKALISTA tälle jaksolle (näiden ruokien S-kaupat-listat kuuluvat tilaukseen; varmista ruoat "
+                "käyttäjältä):\n" + menu if menu else
+                "RUOKALISTAA ei löytynyt tälle jaksolle (ruokalistat/). Tarkista keskustelusta, mistä ruoista on "
+                "sovittu, ja kysy käyttäjältä ennen tilauslistan tekemistä.")
+    return menu_txt + "\n\n" + arki_suggest(arki_history(), recipe_lists, settings, day, interval, factor) + note
 
 
 async def skaupat_tool(name: str, args: dict) -> str:
