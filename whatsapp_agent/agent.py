@@ -172,8 +172,10 @@ def system_prompt() -> str:
         "näytät sen, ja näytä ehdotuksessa jokaisen ruoan pääraaka-aine ja lisuke. Pysyvät toiveet: kun "
         "käyttäjä sanoo, ettei halua jotain ruokaa ('poista', 'ei enää', 'ei tätä') tai kertoo muun pysyvän "
         "toiveen, kirjaa se heti tiedostoon asetukset/ruokamieltymykset.md (append_file), jotta se säilyy "
-        "myös keskustelun jälkeen. Kun ruoista on sovittu (myös keskustelussa ehdotettu ja käyttäjän hyväksymä "
-        "tai muokkaama lista), tallenna se heti, ilman erillistä pyyntöä, "
+        "myös keskustelun jälkeen. Tallenna ruokalista heti jo ehdotusvaiheessa, ilman erillistä pyyntöä, jotta "
+        "kaikissa keskusteluissa tiedetään, mistä on puhuttu: tiedoston toiselle riville 'Tila: ehdotus (PP.KK.)', "
+        "ja kun käyttäjä hyväksyy listan, 'Tila: hyväksytty (PP.KK.)'; muutokset samaan tiedostoon. Ennen kuin "
+        "ehdotat uutta listaa, lue jakson olemassa oleva tiedosto ja jatka siitä. Tallenna "
         "kansioon ruokalistat aina muodossa ruokalistat/VVVV-vkoNN-NN.md (esim. "
         "ruokalistat/2026-vko46-47.md); samalle ajanjaksolle on vain yksi tiedosto, joten muutokset ja korvaavat "
         "listat kirjoitetaan saman tiedoston päälle, ja ylimääräiset tiedostot poistetaan delete_file-työkalulla. Lähetä "
@@ -1594,8 +1596,8 @@ async def arki_tool(name: str, args: dict) -> str:
     interval = max(3, min(int(args.get("vali") or 14), 60))
     factor = max(0.3, min(float(args.get("kerroin") or 1), 3))
     menu = menu_for(day)
-    menu_txt = ("RUOKALISTA tälle jaksolle (näiden ruokien S-kaupat-listat kuuluvat tilaukseen; varmista ruoat "
-                "käyttäjältä):\n" + menu if menu else
+    menu_txt = ("RUOKALISTA tälle jaksolle (näiden ruokien S-kaupat-listat kuuluvat tilaukseen; jos tila on "
+                "'ehdotus', varmista ruoat käyttäjältä ja merkitse lista hyväksytyksi):\n" + menu if menu else
                 "RUOKALISTAA ei löytynyt tälle jaksolle (ruokalistat/). Tarkista keskustelusta, mistä ruoista on "
                 "sovittu, ja kysy käyttäjältä ennen tilauslistan tekemistä.")
     return menu_txt + "\n\n" + arki_suggest(arki_history(), recipe_lists, settings, day, interval, factor) + note
