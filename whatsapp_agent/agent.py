@@ -447,13 +447,16 @@ TOOLS = [
         "description": "Tallentaa käyttäjän palautteen arkiostoksista, jotta ehdotukset paranevat: 'on_viela' "
         "(on kotona, ei ehdoteta päiviä-ajan), 'ei_osteta' (ei ehdoteta enää), 'osteta_taas' (peruu edelliset), "
         "'myos_arki' (reseptilistoilla, mutta kuluu myös arjessa, esim. maito), 'kerroin' (kuluu enemmän/vähemmän, "
-        "esim. 1.5 tai 0.5).",
+        "esim. 1.5 tai 0.5), 'erikoistilaus' (tilaus juhliin tms., ei käytetä kulutuksen laskemiseen; anna paiva ja "
+        "selite ryhma-kentässä) ja 'normaali_tilaus' (automaattisesti erikoiseksi tulkittu tilaus olikin tavallinen).",
         "input_schema": {"type": "object", "properties": {
             "ryhma": {"type": "string", "description": "Ryhmän tai tuotteen nimi ehdotuksesta"},
-            "toiminto": {"type": "string", "enum": ["on_viela", "ei_osteta", "osteta_taas", "myos_arki", "kerroin"]},
+            "toiminto": {"type": "string", "enum": ["on_viela", "ei_osteta", "osteta_taas", "myos_arki", "kerroin",
+                                                     "erikoistilaus", "normaali_tilaus"]},
             "paivia": {"type": "integer", "description": "on_viela: montako päivää (oletus 14)"},
-            "kerroin": {"type": "number"}},
-            "required": ["ryhma", "toiminto"]},
+            "kerroin": {"type": "number"},
+            "paiva": {"type": "string", "description": "erikoistilaus/normaali_tilaus: tilauksen päivä YYYY-MM-DD"}},
+            "required": ["toiminto"]},
     },
     {
         "name": "selain_avaa",
@@ -1284,7 +1287,8 @@ async def sk_update_consumption(store: str, count: int) -> str:
 
 # ---------- Arkiostokset (reseptien ulkopuoliset): ennuste koodissa tilaushistoriasta ----------
 ARKI_FILE = "ostokset/arkiostokset.json"  # ryhmät ja palaute, käyttäjä voi muokata
-ARKI_ALWAYS_SHARE = 0.6  # näin suuressa osassa tilauksia oleva tuote on arkea, vaikka se olisi reseptilistalla
+ARKI_ALWAYS_SHARE = 0.6
+ARKI_SPECIAL_SIZE = 1.8  # näin monta kertaa tavallista suurempi tilaus on erikoistilaus (juhlat tms.)  # näin suuressa osassa tilauksia oleva tuote on arkea, vaikka se olisi reseptilistalla
 
 
 def arki_settings() -> dict:
@@ -1292,8 +1296,8 @@ def arki_settings() -> dict:
         data = json.loads(safe_path(ARKI_FILE).read_text())
     except (OSError, ValueError):
         data = {}
-    for k in ("ryhmat", "pois", "arki", "kerroin"):
-        data.setdefault(k, {} if k != "arki" else [])
+    for k in ("ryhmat", "pois", "arki", "kerroin", "erikois", "normaali"):
+        data.setdefault(k, [] if k in ("arki", "normaali") else {})
     return data
 
 
@@ -1357,6 +1361,23 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
         return ("Tilaushistoriaa on liian vähän (alle 3 tilausta). Hae tilaukset ensin (skaupat_paivita_kulutus) "
                 "tai kokoa arkiostokset käyttäjän kanssa.")
     groups_map = settings["ryhmat"]
+    # Erikoistilaukset (juhlat ym.): merkityt sekä selvästi tavallista suuremmat. Ne eivät kerro arjen kulutuksesta.
+    sizes = sorted(sum(float(i.get("maara") or 0) for i in o.get("tuotteet") or []) for o in history)
+    median_size = sizes[len(sizes) // 2] or 1
+    special_notes = []
+    regular = []
+    for o in history:
+        size = sum(float(i.get("maara") or 0) for i in o.get("tuotteet") or [])
+        label = settings["erikois"].get(o["paiva"])
+        if label:
+            special_notes.append(f"{o['paiva']} ({label})")
+        elif size > ARKI_SPECIAL_SIZE * median_size and o["paiva"] not in settings["normaali"]:
+            special_notes.append(f"{o['paiva']} (automaattisesti: {size / median_size:.1f}× tavallista suurempi)")
+        else:
+            regular.append(o)
+    history = regular
+    if len(history) < 3:
+        return "Tavallisia tilauksia on liian vähän (alle 3) arkiostosten laskemiseen."
     order_dates = sorted({datetime.fromisoformat(o["paiva"]).date() for o in history})
     groups: dict[str, dict] = {}
     recipe_orders = 0
@@ -1386,8 +1407,9 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
         stop = settings["pois"].get(key)
         if recipe_only or stop == "aina" or (stop and stop > order_day.isoformat()):
             continue
-        qtys = [g["buys"][d] for d in days]
-        typical = sorted(qtys)[len(qtys) // 2]
+        raw = [g["buys"][d] for d in days]
+        typical = sorted(raw)[len(raw) // 2]
+        qtys = [min(q, 2 * typical) for q in raw]  # yksittäinen poikkeava määrä ei vääristä kulutusta
         fav = sorted(g["eans"].items(), key=lambda x: -x[1])
         fav_txt = ", ".join(f"{g['names'][e]} (EAN {e}, {c}×)" for e, c in fav[:3])
         days_since = (order_day - last).days
@@ -1408,6 +1430,11 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
         runs_out = (last + timedelta(days=qtys[-1] / rate)) if rate > 0 else None
         why = (f"kuluu ~{weekly}, viimeksi {last:%d.%m.} {qtys[-1]:g}"
                + (f", arvio loppuu ~{runs_out:%d.%m.}" if runs_out else "") + f", {n}/{len(since)} tilauksessa")
+        mean_q = sum(raw) / n
+        cv = (sum((q - mean_q) ** 2 for q in raw) / n) ** 0.5 / mean_q if mean_q else 1
+        trust = ("korkea" if n >= 6 and share >= 0.75 and cv <= 0.5 else
+                 "keskitaso" if n >= 4 and share >= 0.5 and cv <= 1 else "matala")
+        why += f", luotettavuus {trust}"
         if n >= 3 and share >= 0.5:
             if need > 0.25 * typical:
                 qty = min(arki_round(need, typical), max(2 * typical, 1))
@@ -1434,6 +1461,9 @@ def arki_suggest(history: list[dict], recipe_lists: list[dict], settings: dict, 
         lines += ["", "KAUSI (ostettu samaan aikaan aiempina vuosina):"] + season
     if enough:
         lines += ["", "Riittää vielä (ei ehdoteta): " + "; ".join(enough[:15])]
+    if special_notes:
+        lines += ["", "Erikoistilaukset, joita ei käytetty laskennassa: " + "; ".join(special_notes)
+                  + ". Jos jokin oli tavallinen tilaus, merkitse se skaupat_arkipalaute-työkalulla (normaali_tilaus)."]
     if not grouped_any:
         lines += ["", "Huom: tuotteita ei ole vielä ryhmitelty, joten saman tarpeen eri tuotteet (esim. jogurttien "
                       "maut, eri leivät) lasketaan erikseen. Ryhmittele ne skaupat_arkiryhmat-työkalulla ja laske uudelleen."]
@@ -1460,7 +1490,24 @@ async def arki_tool(name: str, args: dict) -> str:
         return "\n".join(f"- {v[0]} | EAN {e} | {v[1]}× | ryhmä: {settings['ryhmat'].get(e, '-')}"
                          for e, v in rows if v[1] >= 2)[:30_000] or "Ei toistuvia ostoksia."
     if name == "skaupat_arkipalaute":
-        key, action = args["ryhma"].strip(), args["toiminto"]
+        key, action = (args.get("ryhma") or "").strip(), args["toiminto"]
+        if action in ("erikoistilaus", "normaali_tilaus"):
+            day = (args.get("paiva") or "")[:10]
+            if day not in {o["paiva"] for o in arki_history()}:
+                return f"Tilausta päivältä '{day}' ei löytynyt tilaushistoriasta (muoto YYYY-MM-DD)."
+            if action == "erikoistilaus":
+                settings["erikois"][day] = key or "erikoistilaus"
+                settings["normaali"] = [d for d in settings["normaali"] if d != day]
+                msg = f"Tilaus {day} merkitty erikoistilaukseksi ({key or 'erikoistilaus'}), ei käytetä laskennassa."
+            else:
+                settings["erikois"].pop(day, None)
+                if day not in settings["normaali"]:
+                    settings["normaali"].append(day)
+                msg = f"Tilaus {day} merkitty tavalliseksi, käytetään laskennassa."
+            arki_save(settings)
+            return msg
+        if not key:
+            return "Anna ryhmän tai tuotteen nimi (ryhma)."
         if action == "on_viela":
             until = (datetime.now(TZ).date() + timedelta(days=int(args.get("paivia") or 14))).isoformat()
             settings["pois"][key] = until

@@ -35,7 +35,9 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
   (`arki_suggest`) tilaushistoriasta (`ostokset/tilaukset/*.json`) ryhmittäin kulutustahdin (6 viim. ostoa),
   säännöllisyyden, varaston tilauspäivänä ja kausituotteet. Vanhoista tilauksista vähennetään niissä tilatut
   reseptit (`arki_daily_items`: ≥60 % listan EANeista tilauksessa); pelkät reseptituotteet pois, ellei >60 %
-  tilauksista tai `arki`. Agentin omat listat (`own_lists`) eivät ole reseptejä. Ryhmät ja palaute `ostokset/arkiostokset.json` (`skaupat_arkiryhmat`, `skaupat_arkipalaute`).
+  tilauksista tai `arki`. Agentin omat listat (`own_lists`) eivät ole reseptejä.
+  Erikoistilaukset (merkityt `erikois` tai >1,8× mediaanikoko, ellei `normaali`) pois laskennasta; ostomäärät
+  rajataan 2× mediaaniin; rivikohtainen luotettavuus (ostokerrat, osuus tilauksista, määrien vaihtelu). Ryhmät ja palaute `ostokset/arkiostokset.json` (`skaupat_arkiryhmat`, `skaupat_arkipalaute`).
 - Tiedostot: `/share/agent` (reseptit/, asetukset/, ruokalistat/, saapuneet/, ostokset/).
 - Keskusteluhistoria: `/data/historia/` (säilyy uudelleenkäynnistyksissä ja päivityksissä). Lyhennys koon mukaan
   (`MAX_HISTORY_CHARS`): ensin vanhojen vuorojen työvaiheet tiivistetään, vasta sitten vanhimmat vuorot pois.
