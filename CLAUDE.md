@@ -82,7 +82,8 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
 1. Vianetsintä ensikäynnistyksessä (neonize-yhteys, QR) lokin perusteella.
 2. PDF- ja kuvatiedostojen lukeminen (document/image block), esim. resepti kuvasta → `reseptit/*.md`.
 3. Keskusteluhistorian tallennus: tehty (0.6.4), `/data/historia/<keskustelu>.json`, lohkot JSON-muodossa.
-4. Ajastetut viestit (iltaisin "mitä söitte tänään?", ruokalistaehdotus kahden viikon välein).
+4. Ajastetut viestit: tehty (0.16.0), työkalut `ajastus_lisaa/listaa/poista`, tiedosto `asetukset/ajastukset.json`,
+   `scheduler_loop` 30 s välein, myöhästynyt ajetaan 30 min sisällä, ehdon täyttymättä mallin vastaus HILJAA = ei viestiä.
 5. S-kaupat (0.6.0, käyttäjän päätös ja hyväksyntä): lisäosan oma Chromium virtuaalinäytöllä, käyttäjä kirjautuu
    itse ingress-paneelissa (noVNC), agentti tekee GraphQL-kyselyt s-kaupat.fi-välilehdeltä (`sk_call`,
    s-kaupat-mcp:n malli). Rajat: agentti ei kirjaudu, ei ratkaise kuvavarmenteita, ei naamioi selainta, ei tilaa

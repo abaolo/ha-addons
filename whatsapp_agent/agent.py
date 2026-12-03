@@ -641,6 +641,33 @@ TOOLS = [
         },
     },
     {
+        "name": "ajastus_lisaa",
+        "description": "Luo ajastetun tehtävän tähän keskusteluun: agentti suorittaa kehotteen annettuna aikana ja "
+        "lähettää tuloksen tänne (esim. joka ilta klo 18 yöennuste ja tarvitaanko auton lämmitystä, sunnuntaisin "
+        "sähkön viikkoraportti, kertaluonteinen muistutus). Toistuva: aika + paivat; kertaluonteinen: aika + paiva. "
+        "Ehdollinen: kirjoita ehto kehotteeseen ('lähetä vain jos ennuste on pakkasella'), niin viestiä ei lähetetä, "
+        "kun ehto ei täyty.",
+        "input_schema": {"type": "object", "properties": {
+            "nimi": {"type": "string", "description": "Lyhyt nimi, esim. 'Yöennuste'"},
+            "kehote": {"type": "string", "description": "Mitä tehdään, kuin käyttäjä pyytäisi (esim. 'Hae yön "
+                       "lämpötilaennuste tunneittain ja kerro, tarvitaanko auton lämmitystä aamulla')"},
+            "aika": {"type": "string", "description": "Kellonaika HH:MM (Suomen aikaa)"},
+            "paivat": {"type": "array", "items": {"type": "string", "enum": ["ma", "ti", "ke", "to", "pe", "la", "su"]},
+                       "description": "Toistuvan tehtävän viikonpäivät (puuttuu = joka päivä)"},
+            "paiva": {"type": "string", "description": "Kertaluonteinen: päivä YYYY-MM-DD"}},
+            "required": ["nimi", "kehote", "aika"]},
+    },
+    {
+        "name": "ajastus_listaa",
+        "description": "Listaa tämän keskustelun ajastetut tehtävät (kaikki=true: kaikkien keskustelujen).",
+        "input_schema": {"type": "object", "properties": {"kaikki": {"type": "boolean"}}},
+    },
+    {
+        "name": "ajastus_poista",
+        "description": "Poistaa ajastetun tehtävän tunnuksella (ajastus_listaa).",
+        "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
+    },
+    {
         "name": "google_poista_tapahtuma",
         "description": "Poistaa tapahtuman Google-kalenterista. Vain käyttäjän pyynnöstä.",
         "input_schema": {
@@ -1892,6 +1919,9 @@ async def google_tool(name: str, args: dict) -> str:
                 return "Luotu: " + google_event_text(e)
             e = await gcal("PATCH", cal_path + "/events/" + args["tapahtuma_id"], json=body)
             return "Muutettu: " + google_event_text(e)
+        if name in ("ajastus_lisaa", "ajastus_listaa", "ajastus_poista"):
+            return schedule_tool(name, args)
+
         if name == "google_poista_tapahtuma":
             await gcal("DELETE", cal_path + "/events/" + args["tapahtuma_id"])
             return "Tapahtuma poistettu."
@@ -3847,6 +3877,122 @@ async def on_connected(client: NewAClient, ev: ConnectedEv) -> None:
 interrupted_checked = False
 
 
+# ---------- Ajastetut tehtävät ----------
+SCHEDULE_FILE = "asetukset/ajastukset.json"
+DAY_CODES = ["ma", "ti", "ke", "to", "pe", "la", "su"]
+SCHEDULE_GRACE_MIN = 30  # käynnistyskatkon jälkeen myöhästynyt tehtävä ajetaan vielä näin monen minuutin sisällä
+
+
+def schedules() -> list[dict]:
+    try:
+        data = json.loads(safe_path(SCHEDULE_FILE).read_text())
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def schedules_save(items: list[dict]) -> None:
+    path = safe_path(SCHEDULE_FILE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+
+
+def schedule_text(s: dict) -> str:
+    when = (f"{s['paiva']} klo {s['aika']}" if s.get("paiva") else
+            f"{'joka päivä' if len(s.get('paivat') or DAY_CODES) == 7 else ', '.join(s['paivat'])} klo {s['aika']}")
+    return f"- {s['id']}: {s['nimi']} – {when} – \"{s['kehote'][:120]}\""
+
+
+def schedule_tool(name: str, args: dict) -> str:
+    items = schedules()
+    key = current_key.get()
+    if name == "ajastus_listaa":
+        mine = items if args.get("kaikki") else [s for s in items if s.get("keskustelu") == key]
+        return "\n".join(schedule_text(s) for s in mine) or "Ei ajastettuja tehtäviä."
+    if name == "ajastus_poista":
+        left = [s for s in items if s["id"] != args["id"]]
+        if len(left) == len(items):
+            return f"Ajastusta {args['id']} ei löytynyt."
+        schedules_save(left)
+        return f"Ajastus {args['id']} poistettu."
+    if not key:
+        return "Ajastusta ei voi luoda ilman keskustelua."
+    m = re.fullmatch(r"(\d{1,2})[:.](\d{2})", str(args.get("aika", "")).strip())
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return "Anna aika muodossa HH:MM."
+    used = {x["id"] for x in items}
+    sid = next(i for i in (f"a{os.urandom(3).hex()}" for _ in range(100)) if i not in used)
+    s = {"id": sid, "nimi": str(args["nimi"])[:60],
+         "kehote": str(args["kehote"])[:2000], "aika": f"{int(m.group(1)):02d}:{m.group(2)}", "keskustelu": key,
+         "luotu": datetime.now(TZ).isoformat(timespec="minutes"), "viimeksi": ""}
+    if args.get("paiva"):
+        try:
+            day = datetime.fromisoformat(str(args["paiva"])[:10]).date()
+        except ValueError:
+            return "Päivä muodossa YYYY-MM-DD."
+        if datetime.combine(day, datetime.min.time(), TZ).replace(hour=int(m.group(1)), minute=int(m.group(2))) \
+                < datetime.now(TZ):
+            return "Ajankohta on jo mennyt."
+        s["paiva"] = day.isoformat()
+    else:
+        days = [d for d in (args.get("paivat") or DAY_CODES) if d in DAY_CODES]
+        s["paivat"] = sorted(set(days), key=DAY_CODES.index) or DAY_CODES
+    items.append(s)
+    schedules_save(items)
+    return f"Ajastus luotu:\n{schedule_text(s)}\nPoisto: ajastus_poista id {s['id']}."
+
+
+def schedule_due(s: dict, now: datetime) -> bool:
+    hh, mm = (int(x) for x in s["aika"].split(":"))
+    at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if not (at <= now <= at + timedelta(minutes=SCHEDULE_GRACE_MIN)):
+        return False
+    if s.get("viimeksi", "")[:10] == now.date().isoformat():
+        return False
+    if s.get("paiva"):
+        return s["paiva"] == now.date().isoformat()
+    return DAY_CODES[now.weekday()] in (s.get("paivat") or DAY_CODES)
+
+
+async def run_scheduled(s: dict) -> None:
+    key = s["keskustelu"]
+    chat = build_jid(key[6:], "g.us") if key.startswith("ryhma:") else build_jid(key)
+    text = (f"[Ajastettu tehtävä '{s['nimi']}' ({s['aika']}), käyttäjän aiemmin pyytämä. Suorita ohje ja kirjoita "
+            f"tulos tähän keskusteluun. Jos ohjeessa on ehto, joka ei täyty, vastaa pelkkä {SILENT}.] {s['kehote']}")
+    async with locks.setdefault(key, asyncio.Lock()):
+        current_chat.set(chat)
+        try:
+            reply = await run_with_typing(chat, key, text, True)
+        except Exception:
+            log.exception("Ajastettu tehtävä epäonnistui: %s", s["nimi"])
+            reply = f"Ajastettu tehtävä '{s['nimi']}' epäonnistui. Katso lisäosan loki."
+        if reply.strip().strip(".").upper() == SILENT:
+            log.info("Ajastettu tehtävä '%s': ehto ei täyttynyt, ei viestiä", s["nimi"])
+            return
+        await send_whatsapp(chat, reply)
+
+
+async def scheduler_loop() -> None:
+    """Tarkistaa ajastukset puolen minuutin välein."""
+    while True:
+        await asyncio.sleep(30)
+        try:
+            now = datetime.now(TZ)
+            items = schedules()
+            due = [s for s in items if schedule_due(s, now)]
+            if not due:
+                continue
+            for s in due:
+                s["viimeksi"] = now.isoformat(timespec="minutes")
+            # kertaluonteiset poistetaan ajon jälkeen
+            schedules_save([s for s in items if not (s in due and s.get("paiva"))])
+            for s in due:
+                log.info("Ajastettu tehtävä: %s (%s)", s["nimi"], s["keskustelu"])
+                asyncio.create_task(run_scheduled(s))
+        except Exception:
+            log.exception("Ajastusten tarkistus epäonnistui")
+
+
 async def notify_interrupted() -> None:
     """Käynnistyksen jälkeen: kerrotaan keskusteluihin, joissa tehtävä jäi kesken."""
     for f in sorted(HISTORY_DIR.glob("*.json")) if HISTORY_DIR.exists() else []:
@@ -3880,7 +4026,8 @@ async def main() -> None:
     if SK_ENABLED:
         asyncio.create_task(sk_start_browser())
         asyncio.create_task(energy_daily())
-        asyncio.create_task(weather_daily())
+    asyncio.create_task(weather_daily())  # ei tarvitse selainta
+    asyncio.create_task(scheduler_loop())
 
     async def shutdown() -> None:
         log.info("Lisäosa sammuu, suljetaan selain hallitusti")
