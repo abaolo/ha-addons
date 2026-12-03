@@ -3847,7 +3847,29 @@ async def on_message(client: NewAClient, ev: MessageEv) -> None:
     await send_whatsapp(source.Chat, "Tätä viestityyppiä en vielä osaa käsitellä.")
 
 
+wa_state = {"connected": False, "qr_at": 0.0}
+
+
+async def qr_watchdog() -> None:
+    """WhatsApp antaa linkitykseen noin 2 minuuttia (6 koodia), sitten 'Login event: timeout' eikä uusia koodeja
+    tule. Jos koodi ei ole uusiutunut 45 sekuntiin eikä yhteyttä ole, aloitetaan uusi linkitysjakso."""
+    while True:
+        await asyncio.sleep(15)
+        qr_at = wa_state["qr_at"]
+        if wa_state["connected"] or not qr_at or asyncio.get_running_loop().time() - qr_at < 45:
+            continue
+        log.warning("QR-linkitys vanheni ilman skannausta; aloitetaan uusi linkitysjakso (uudet koodit).")
+        clear_qr()
+        try:
+            await sk_close_browser()
+        except Exception:
+            pass
+        os.environ["WA_RESTARTS"] = "0"
+        os.execv(sys.executable, [sys.executable, "-u", os.path.abspath(__file__)])
+
+
 async def on_qr(client: NewAClient, data: bytes) -> None:
+    wa_state["qr_at"] = asyncio.get_running_loop().time()
     segno.make_qr(data).save(str(QR_FILE), scale=8)
     for p in QR_PANEL_FILES:
         try:
@@ -3882,6 +3904,7 @@ async def on_connected(client: NewAClient, ev: ConnectedEv) -> None:
     except Exception:
         log.exception("Oman tunnuksen haku epäonnistui; ryhmämaininnat eivät toimi, nimellä aloitus toimii")
     log.info("Yhdistetty WhatsAppiin – agentti on valmis.")
+    wa_state["connected"] = True
     clear_qr()
     global interrupted_checked
     if not interrupted_checked:
@@ -4055,6 +4078,7 @@ async def main() -> None:
         asyncio.create_task(energy_daily())
     asyncio.create_task(weather_daily())  # ei tarvitse selainta
     asyncio.create_task(scheduler_loop())
+    asyncio.create_task(qr_watchdog())
 
     async def shutdown() -> None:
         log.info("Lisäosa sammuu, suljetaan selain hallitusti")
