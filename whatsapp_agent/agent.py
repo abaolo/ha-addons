@@ -4018,7 +4018,19 @@ async def notify_interrupted() -> None:
 
 @wa.event(LoggedOutEv)
 async def on_logged_out(client: NewAClient, ev: LoggedOutEv) -> None:
-    log.error("WhatsApp kirjasi laitteen ulos. Käynnistä lisäosa uudelleen ja linkitä uudelleen QR-koodilla.")
+    """WhatsApp poisti linkityksen: vanha istunto on käyttökelvoton, joten se poistetaan ja agentti käynnistyy
+    uudelleen. Uusi QR-koodi tallentuu share/agent/whatsapp_qr.png-tiedostoon."""
+    log.error("WhatsApp kirjasi laitteen ulos. Poistetaan vanha istunto ja käynnistetään uudelleen; linkitä "
+              "agentin puhelimella uudella QR-koodilla (share/agent/whatsapp_qr.png).")
+    await asyncio.sleep(5)
+    try:
+        await sk_close_browser()
+    except Exception:
+        pass
+    for suffix in ("", "-wal", "-shm"):
+        Path(f"/data/whatsapp.sqlite3{suffix}").unlink(missing_ok=True)
+    os.environ["WA_RESTARTS"] = "0"
+    os.execv(sys.executable, [sys.executable, "-u", os.path.abspath(__file__)])
 
 
 async def main() -> None:
