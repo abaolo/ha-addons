@@ -1921,9 +1921,6 @@ async def google_tool(name: str, args: dict) -> str:
                 return "Luotu: " + google_event_text(e)
             e = await gcal("PATCH", cal_path + "/events/" + args["tapahtuma_id"], json=body)
             return "Muutettu: " + google_event_text(e)
-        if name in ("ajastus_lisaa", "ajastus_listaa", "ajastus_poista"):
-            return schedule_tool(name, args)
-
         if name == "google_poista_tapahtuma":
             await gcal("DELETE", cal_path + "/events/" + args["tapahtuma_id"])
             return "Tapahtuma poistettu."
@@ -3191,6 +3188,9 @@ async def run_tool(name: str, args: dict) -> str | list:
 
         if name.startswith("skaupat_"):
             return await skaupat_tool(name, args)
+
+        if name in ("ajastus_lisaa", "ajastus_listaa", "ajastus_poista"):
+            return schedule_tool(name, args)
 
         if name.startswith("google_"):
             return await google_tool(name, args)
