@@ -39,6 +39,8 @@ HA_HEADERS = {"Authorization": f"Bearer {os.environ['SUPERVISOR_TOKEN']}"}
 FILES_ROOT = Path("/share/agent").resolve()
 FILES_ROOT.mkdir(parents=True, exist_ok=True)
 QR_FILE = FILES_ROOT / "whatsapp_qr.png"  # avaa Samballa ja skannaa puhelimella
+# Sama koodi näkyy myös Home Assistantin paneelissa (Kotiapuri-selain), jotta linkitys onnistuu etänä
+QR_PANEL_FILES = (Path("/usr/share/novnc/whatsapp-qr.png"), Path("/app/paneeli-pois/whatsapp-qr.png"))
 TRASH_DIR = "roskakori"  # poistetut tiedostot; käyttäjä tyhjentää itse
 INBOX_DIR = "saapuneet"  # WhatsAppin kautta lähetetyt tiedostot tallentuvat tänne
 ALLOWED_NUMBERS = set(OPTIONS["allowed_numbers"])
@@ -3847,7 +3849,13 @@ async def on_message(client: NewAClient, ev: MessageEv) -> None:
 
 async def on_qr(client: NewAClient, data: bytes) -> None:
     segno.make_qr(data).save(str(QR_FILE), scale=8)
-    log.info("Uusi QR-koodi tallennettu: share/agent/%s – skannaa se agentin puhelimella "
+    for p in QR_PANEL_FILES:
+        try:
+            if p.parent.exists():
+                p.write_bytes(QR_FILE.read_bytes())
+        except OSError:
+            pass
+    log.info("Uusi QR-koodi tallennettu: share/agent/%s ja Kotiapuri-selain-paneeliin – skannaa se agentin puhelimella "
              "(WhatsApp → Linked devices → Link a device). Koodi vaihtuu noin 20 s välein.", QR_FILE.name)
 
 
@@ -3857,7 +3865,13 @@ wa.event.qr(on_qr)
 @wa.event(PairStatusEv)
 async def on_paired(client: NewAClient, ev: PairStatusEv) -> None:
     log.info("WhatsApp linkitetty.")
+    clear_qr()
+
+
+def clear_qr() -> None:
     QR_FILE.unlink(missing_ok=True)
+    for p in QR_PANEL_FILES:
+        p.unlink(missing_ok=True)
 
 
 @wa.event(ConnectedEv)
@@ -3868,6 +3882,7 @@ async def on_connected(client: NewAClient, ev: ConnectedEv) -> None:
     except Exception:
         log.exception("Oman tunnuksen haku epäonnistui; ryhmämaininnat eivät toimi, nimellä aloitus toimii")
     log.info("Yhdistetty WhatsAppiin – agentti on valmis.")
+    clear_qr()
     global interrupted_checked
     if not interrupted_checked:
         interrupted_checked = True

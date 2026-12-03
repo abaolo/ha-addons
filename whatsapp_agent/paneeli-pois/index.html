@@ -6,5 +6,9 @@
 <h2>S-kaupat-selain ei ole päällä</h2>
 <p>Avaa <b>Asetukset → Apps → WhatsApp Agent → Asetukset</b>, laita <b>skaupat_selain</b> päälle ja tallenna.
 Lisäosa käynnistyy uudelleen. Avaa sitten tämä paneeli uudelleen ja kirjaudu S-kauppaan.</p>
+<script>
+  // WhatsApp-linkitys kesken: näytetään QR-koodi
+  fetch("whatsapp-qr.png", { method: "HEAD", cache: "no-store" }).then(r => { if (r.ok) location.replace("qr.html"); }).catch(() => {});
+</script>
 </body>
 </html>

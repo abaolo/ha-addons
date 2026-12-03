@@ -8,7 +8,9 @@
   // websocket-polku annetaan suhteessa tähän sivuun.
   const base = location.pathname.replace(/[^/]*$/, "");
   const path = (base + "websockify").replace(/^\//, "");
-  location.replace(base + "vnc.html?autoconnect=1&reconnect=1&resize=scale&path=" + encodeURIComponent(path));
+  fetch(base + "whatsapp-qr.png", { method: "HEAD", cache: "no-store" })
+    .then(r => r.ok ? location.replace(base + "qr.html") : avaa()).catch(avaa);
+  function avaa() { location.replace(base + "vnc.html?autoconnect=1&reconnect=1&resize=scale&path=" + encodeURIComponent(path)); }
 </script>
 </body>
 </html>
