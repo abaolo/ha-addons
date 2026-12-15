@@ -71,6 +71,8 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
   käytetään suomea.
 - Älä laajenna `ALLOWED_SERVICE_DOMAINS`-listaa (erityisesti lock, alarm_control_panel tai homeassistant)
   kysymättä käyttäjältä.
+  Lisätty käyttäjän päätöksellä (12/2026): `vacuum` (vain `VACUUM_SERVICES`, ei send_command) ja `select`
+  (vain `select_option` imurilaitteen omille valinnoille, `vacuum_select_check`).
 - Älä muuta `system_prompt()`-tekstiä ajon aikana (ei kellonaikoja tms.) äläkä muokkaa keskusteluhistorian
   keskeltä: uusien mallien ajattelulohkot on sidottu system promptiin ja aiempiin viesteihin, ja muutos
   aiheuttaa 400-virheen ("Invalid `signature` in `thinking` block"). Muuttuva tieto käyttäjän viestin alkuun.

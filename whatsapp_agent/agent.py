@@ -64,7 +64,11 @@ STT_PROVIDERS = {
 }
 RECIPES_DIR = "reseptit"
 # Home Assistant -palvelut, joita agentti saa kutsua. Laajenna harkiten.
-ALLOWED_SERVICE_DOMAINS = {"light", "switch", "scene", "script", "input_boolean", "climate", "calendar", "todo"}
+ALLOWED_SERVICE_DOMAINS = {"light", "switch", "scene", "script", "input_boolean", "climate", "calendar", "todo",
+                           "vacuum", "select"}
+# Käyttäjän päätös (12/2026): robotti-imuri ja sen omat valinnat (esim. "vain imurointi"). Imurille vain turvalliset
+# palvelut (ei send_command), select-palvelusta vain select_option ja vain imurilaitteen omille valinnoille.
+VACUUM_SERVICES = {"start", "pause", "stop", "return_to_base", "locate", "clean_spot", "set_fan_speed"}
 TZ = ZoneInfo("Europe/Helsinki")
 # Historia lyhennetään koon mukaan (merkkeinä), ei viestimäärän: yksi iso tehtävä voi olla kymmeniä työvaiheita.
 MAX_HISTORY_CHARS = 150_000  # noin 40 000 tokenia; ylittyessä tiivistetään vanhat työvaiheet
@@ -296,7 +300,10 @@ TOOLS = [
         "name": "ha_call_service",
         "description": (
             "Kutsuu Home Assistantin palvelua, esim. light.turn_on tai calendar.create_event. "
-            f"Sallitut domainit: {', '.join(sorted(ALLOWED_SERVICE_DOMAINS))}."
+            f"Sallitut domainit: {', '.join(sorted(ALLOWED_SERVICE_DOMAINS))}. Robotti-imuri: vacuum.start/"
+            "pause/stop/return_to_base/locate/clean_spot/set_fan_speed; imurin siivoustila (esim. vain imurointi) "
+            "select.select_option imurin omalle select-entiteetille (etsi ha_get_states, domain select). Ajastettu "
+            "siivous: ajastus_lisaa, jonka kehote käynnistää imurin."
         ),
         "input_schema": {
             "type": "object",
@@ -3100,6 +3107,27 @@ async def render_svg(svg: str, rel: str, caption: str = "", send: bool = True) -
     return result
 
 
+async def vacuum_select_check(data: dict) -> str:
+    """Sallii select_option-kutsun vain, jos jokainen kohde kuuluu samaan laitteeseen kuin jokin imuri."""
+    ids = data.get("entity_id") or (data.get("target") or {}).get("entity_id") or []
+    ids = [ids] if isinstance(ids, str) else list(ids)
+    if not ids or any(not str(i).startswith("select.") for i in ids):
+        return "Anna select-entiteetti (entity_id), joka kuuluu robotti-imuriin."
+    template = ("{% set vac = states.vacuum | map(attribute='entity_id') | map('device_id') | select | list %}"
+                "{% set ns = namespace(ok=[]) %}{% for e in " + json.dumps(ids) + " %}"
+                "{% set d = device_id(e) %}{% set ns.ok = ns.ok + [d is not none and d in vac] %}{% endfor %}"
+                "{{ ns.ok | tojson }}")
+    try:
+        r = await http.post(f"{HA_URL}/template", headers=HA_HEADERS, json={"template": template}, timeout=20)
+        r.raise_for_status()
+        ok = json.loads(r.text)
+    except Exception as e:
+        return f"Valinnan omistajaa ei voitu tarkistaa ({e}); kutsua ei tehty."
+    if not (isinstance(ok, list) and ok and all(ok)):
+        return "Vain robotti-imurin omia valintoja (esim. siivoustila) voi muuttaa."
+    return ""
+
+
 async def run_tool(name: str, args: dict) -> str | list:
     try:
         if name == "list_files":
@@ -3176,6 +3204,14 @@ async def run_tool(name: str, args: dict) -> str | list:
             domain = args["domain"]
             if domain not in ALLOWED_SERVICE_DOMAINS:
                 return f"Domain '{domain}' ei ole sallittu."
+            if domain == "vacuum" and args["service"] not in VACUUM_SERVICES:
+                return f"Imurille sallitut palvelut: {', '.join(sorted(VACUUM_SERVICES))}."
+            if domain == "select":
+                if args["service"] != "select_option":
+                    return "select-palvelusta on sallittu vain select_option (imurin omat valinnat)."
+                problem = await vacuum_select_check(args.get("data") or {})
+                if problem:
+                    return problem
             r = await http.post(f"{HA_URL}/services/{domain}/{args['service']}", headers=HA_HEADERS, json=args.get("data", {}))
             r.raise_for_status()
             return "OK"
