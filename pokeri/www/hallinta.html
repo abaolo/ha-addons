@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokeri – hallinta</title>
+<style>
+  :root { --bg: #0b1a11; --panel: #15281c; --line: #2a4a35; --fg: #fbf7ee; --dim: #9fbaa8; --acc: #c8102e; --gold: #f2c94c; --red: #ff6b5e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, Roboto, Arial, sans-serif; padding: 12px 16px 40px; max-width: 720px; margin: 0 auto; }
+  h2 { font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin: 22px 0 8px; }
+  .kortti { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--acc); border-radius: 12px; padding: 12px; }
+  .kello { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #aika { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #tasoinfo { color: var(--dim); font-size: 14px; }
+  #blindit { font-size: 20px; font-weight: 600; }
+  .rivi { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { background: #253529; color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; font-size: 16px; cursor: pointer; touch-action: manipulation; }
+  button.ensi { background: var(--acc); border-color: var(--acc); }
+  button.vaara { background: transparent; border-color: var(--red); color: var(--red); }
+  button.pieni { padding: 8px 10px; font-size: 14px; }
+  input, textarea { width: 100%; background: #0c120f; color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 11px; font-size: 16px; font-family: inherit; }
+  .lisays { display: flex; gap: 8px; }
+  .lisays input { flex: 1; }
+  .pelaaja { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .pelaaja:last-child { border-bottom: 0; }
+  .pelaaja .nimi { font-size: 17px; }
+  .pelaaja .lisa { color: var(--dim); font-size: 13px; }
+  .ulkona .nimi { color: var(--dim); text-decoration: line-through; }
+  .sija { color: var(--gold); font-weight: 700; margin-right: 6px; }
+  .luvut { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .luvut b { display: block; font-size: 20px; }
+  .luvut span { color: var(--dim); font-size: 12px; }
+  details summary { cursor: pointer; color: var(--dim); padding: 8px 0; }
+  label { display: block; color: var(--dim); font-size: 13px; margin: 10px 0 4px; }
+  .kaksi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #ilmoitus { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #333; padding: 10px 16px; border-radius: 10px; display: none; max-width: 90vw; }
+  .vihje { color: var(--dim); font-size: 13px; margin-top: 6px; }
+  a { color: var(--gold); }
+</style>
+</head>
+<body>
+<h2>🎄 Kello</h2>
+<div class="kortti">
+  <div class="kello">
+    <div><div id="aika">--:--</div><div id="tasoinfo"></div></div>
+    <div style="text-align:right"><div id="blindit"></div><div id="ante" class="vihje"></div></div>
+  </div>
+  <div class="rivi">
+    <button class="ensi" id="kaynnista" onclick="tee({tee: tila && tila.kello.kaynnissa ? 'tauko' : 'kaynnista'})">▶ Käynnistä</button>
+    <button onclick="tee({tee:'edellinen'})">⏮ Taso</button>
+    <button onclick="tee({tee:'seuraava'})">Taso ⏭</button>
+    <button class="pieni" onclick="tee({tee:'aika', sekunnit:-60})">−1 min</button>
+    <button class="pieni" onclick="tee({tee:'aika', sekunnit:60})">+1 min</button>
+  </div>
+</div>
+
+<h2>Tilanne</h2>
+<div class="kortti luvut">
+  <div><b id="jaljella">0</b><span>pelissä</span></div>
+  <div><b id="sisaan">0</b><span>sisäänostot</span></div>
+  <div><b id="potti">0 €</b><span>potti</span></div>
+  <div><b id="reentry">–</b><span>re-entry</span></div>
+</div>
+
+<h2>Pelaajat</h2>
+<div class="kortti">
+  <form class="lisays" onsubmit="lisaa(); return false;">
+    <input id="uusi" placeholder="Pelaajan nimi" autocomplete="off" autocapitalize="words">
+    <button class="ensi" type="submit">Lisää</button>
+  </form>
+  <div id="lista"></div>
+</div>
+
+<h2>Asetukset</h2>
+<div class="kortti">
+  <details>
+    <summary>Turnauksen asetukset ja blindirakenne</summary>
+    <label>Turnauksen nimi</label><input id="a_nimi">
+    <div class="kaksi">
+      <div><label>Sisäänosto (€)</label><input id="a_buyin" inputmode="decimal"></div>
+      <div><label>Aloituspino</label><input id="a_pino" inputmode="numeric"></div>
+    </div>
+    <div class="kaksi">
+      <div><label>Re-entry auki tason loppuun (0 = ei re-entryä)</label><input id="a_reentry" inputmode="numeric"></div>
+      <div><label>Palkinnot % (pilkuilla)</label><input id="a_palkinnot" placeholder="50, 30, 20"></div>
+    </div>
+    <label>Tasot: pieni / iso / ante / minuutit, yksi taso per rivi</label>
+    <textarea id="a_tasot" rows="10" spellcheck="false"></textarea>
+    <div class="rivi"><button class="ensi" onclick="tallenna()">Tallenna asetukset</button></div>
+  </details>
+  <details>
+    <summary>Uusi turnaus</summary>
+    <div class="vihje">Nollaa kellon tasolle 1 ja palauttaa kaikki pelaajat peliin. Pelaajat ja asetukset säilyvät.</div>
+    <div class="rivi">
+      <button class="vaara" onclick="if(confirm('Aloitetaanko uusi turnaus?')) tee({tee:'nollaa'})">Aloita uusi turnaus</button>
+      <button class="vaara" onclick="if(confirm('Poistetaanko kaikki pelaajat?')) tee({tee:'tyhjenna_pelaajat'})">Poista kaikki pelaajat</button>
+    </div>
+  </details>
+  <div class="vihje">TV-näkymä: avaa television selaimessa <b>http://&lt;home-assistantin osoite&gt;:8090</b></div>
+</div>
+<div id="ilmoitus"></div>
+
+<script>
+  var tila = null, ero = 0, pin = "";
+  try { pin = localStorage.getItem("pokeri_pin") || ""; } catch (e) {}
+  function $(id) { return document.getElementById(id); }
+  function luku(n) { return Math.round(n).toLocaleString("fi-FI"); }
+  function euro(n) { return (Math.round(n * 100) / 100).toLocaleString("fi-FI") + " €"; }
+  function aika(s) { s = Math.max(0, Math.ceil(s)); var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
+  function ilmoita(t) { var e = $("ilmoitus"); e.textContent = t; e.style.display = "block"; clearTimeout(ilmoita.t); ilmoita.t = setTimeout(function () { e.style.display = "none"; }, 2500); }
+
+  function tee(data) {
+    return fetch("api/toiminto", { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (r) {
+        if (r.status === 403) {
+          var p = prompt("Hallinnan PIN-koodi:");
+          if (p) { pin = p; try { localStorage.setItem("pokeri_pin", p); } catch (e) {} return tee(data); }
+          return;
+        }
+        if (!r.ok) { ilmoita(r.j.virhe || "Virhe"); return; }
+        aseta(r.j);
+      })
+      .catch(function () { ilmoita("Ei yhteyttä"); });
+  }
+  function lisaa() { var i = $("uusi"), n = i.value.trim(); if (!n) return; tee({ tee: "lisaa_pelaaja", nimi: n }).then(function () { i.value = ""; i.focus(); }); }
+
+  function aseta(t) {
+    var ekaKerta = !tila; tila = t; ero = t.nyt - Date.now() / 1000;
+    var k = t.kello, taso = t.tasot[k.taso];
+    $("tasoinfo").textContent = "Taso " + (k.taso + 1) + " / " + t.tasot.length + (k.kaynnissa ? "" : " · tauko");
+    $("blindit").textContent = luku(taso.sb) + " / " + luku(taso.bb);
+    $("ante").textContent = taso.ante ? "ante " + luku(taso.ante) : "";
+    $("kaynnista").textContent = k.kaynnissa ? "⏸ Tauko" : "▶ Käynnistä";
+    $("jaljella").textContent = t.pelaajia_jaljella; $("sisaan").textContent = t.sisaanostot;
+    $("potti").textContent = euro(t.potti); $("reentry").textContent = t.reentry_auki ? "auki" : "kiinni";
+    var l = $("lista"); l.innerHTML = "";
+    var pelissa = t.pelaajat.filter(function (p) { return !p.ulkona; });
+    var ulkona = t.pelaajat.filter(function (p) { return p.ulkona; }).sort(function (a, b) { return a.sija - b.sija; });
+    if (!t.pelaajat.length) l.innerHTML = "<div class='vihje' style='padding:10px 0'>Lisää pelaajat yllä.</div>";
+    pelissa.concat(ulkona).forEach(function (p) {
+      var d = document.createElement("div"); d.className = "pelaaja" + (p.ulkona ? " ulkona" : "");
+      var vas = document.createElement("div");
+      var nimi = document.createElement("span"); nimi.className = "nimi";
+      if (p.ulkona) { var s = document.createElement("span"); s.className = "sija"; s.textContent = p.sija + "."; vas.appendChild(s); }
+      nimi.textContent = p.nimi; vas.appendChild(nimi);
+      if (p.entries > 1) { var e = document.createElement("div"); e.className = "lisa"; e.textContent = p.entries + " sisäänostoa"; vas.appendChild(e); }
+      var oik = document.createElement("div"); oik.className = "rivi"; oik.style.marginTop = "0";
+      function nappi(teksti, luokka, data, kysy) {
+        var b = document.createElement("button"); b.className = "pieni " + (luokka || ""); b.textContent = teksti;
+        b.onclick = function () { if (!kysy || confirm(kysy)) tee(data); }; oik.appendChild(b);
+      }
+      if (!p.ulkona) {
+        nappi("Tippui", "vaara", { tee: "tippui", id: p.id });
+        if (k.taso === 0 && !k.kaynnissa && p.entries === 1) nappi("✕", "", { tee: "poista_pelaaja", id: p.id }, "Poistetaanko " + p.nimi + " listalta?");
+      } else {
+        if (t.reentry_auki) nappi("Re-entry", "ensi", { tee: "re_entry", id: p.id }, p.nimi + ": re-entry (+" + euro(t.buyin) + ")?");
+        nappi("Peru", "", { tee: "palauta", id: p.id }, "Perutaanko " + p.nimi + " tippuminen?");
+      }
+      d.appendChild(vas); d.appendChild(oik); l.appendChild(d);
+    });
+    if (ekaKerta) taytaAsetukset();
+  }
+
+  function taytaAsetukset() {
+    $("a_nimi").value = tila.nimi; $("a_buyin").value = tila.buyin; $("a_pino").value = tila.aloituspino;
+    $("a_reentry").value = tila.reentry_taso; $("a_palkinnot").value = tila.palkinnot.join(", ");
+    $("a_tasot").value = tila.tasot.map(function (x) { return x.sb + " / " + x.bb + " / " + x.ante + " / " + x.min; }).join("\n");
+  }
+  function tallenna() {
+    var tasot = [], virhe = "";
+    $("a_tasot").value.split("\n").forEach(function (rivi, i) {
+      if (!rivi.trim()) return;
+      var o = rivi.split(/[\/;,\s]+/).filter(Boolean).map(Number);
+      if (o.length < 2 || o.some(isNaN)) { virhe = "Rivi " + (i + 1) + " on virheellinen."; return; }
+      tasot.push({ sb: o[0], bb: o[1], ante: o[2] || 0, min: o[3] || 20 });
+    });
+    if (virhe) { ilmoita(virhe); return; }
+    tee({ tee: "asetukset", nimi: $("a_nimi").value, buyin: Number($("a_buyin").value.replace(",", ".")),
+          aloituspino: Number($("a_pino").value), reentry_taso: Number($("a_reentry").value),
+          palkinnot: $("a_palkinnot").value.split(/[,;\s]+/).filter(Boolean).map(Number), tasot: tasot })
+      .then(function () { if (tila) { taytaAsetukset(); ilmoita("Tallennettu"); } });
+  }
+
+  function hae() { fetch("api/tila?t=" + Date.now()).then(function (r) { return r.json(); }).then(aseta).catch(function () {}); }
+  function kello() {
+    if (!tila) return;
+    var j = tila.jaljella; if (tila.kello.kaynnissa) j -= (Date.now() / 1000 + ero) - tila.nyt;
+    $("aika").textContent = aika(j);
+  }
+  hae(); setInterval(hae, 3000); setInterval(kello, 250);
+</script>
+</body>
+</html>

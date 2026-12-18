@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokeriturnaus</title>
+<style>
+  :root { --bg: #07170f; --panel: rgba(20, 52, 34, .82); --line: #2c5a3c; --fg: #fbf7ee; --dim: #a9c2b0; --gold: #f2c94c; --red: #ff5a4e; --joulu: #c8102e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: var(--fg); font-family: "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
+  html { background: radial-gradient(ellipse at 50% 35%, #134a2b 0%, #0a2817 45%, #05120b 100%); }
+  body { display: flex; flex-direction: column; padding: 4.6vh 2.5vw 2.2vh; position: relative; }
+  #lumi { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  header, main { position: relative; z-index: 1; }
+  /* Jouluvalot */
+  #valot { position: fixed; top: 0; left: 0; right: 0; height: 4vh; z-index: 2; display: flex; justify-content: space-around;
+           align-items: flex-start; pointer-events: none; }
+  #valot::before { content: ""; position: absolute; top: 0.9vh; left: 0; right: 0; height: 2px; background: #2b3b2f; }
+  #valot i { position: relative; top: 0.9vh; width: 1.1vh; height: 1.7vh; border-radius: 50% 50% 45% 45%; animation: valo 2.4s infinite; }
+  #valot i:nth-child(4n+1) { background: #ff4d4d; color: #ff4d4d; }
+  #valot i:nth-child(4n+2) { background: #ffd34d; color: #ffd34d; animation-delay: .6s; }
+  #valot i:nth-child(4n+3) { background: #4dff88; color: #4dff88; animation-delay: 1.2s; }
+  #valot i:nth-child(4n) { background: #4dc3ff; color: #4dc3ff; animation-delay: 1.8s; }
+  @keyframes valo { 0%, 100% { opacity: 1; box-shadow: 0 0 1.2vh 0.3vh currentColor; } 50% { opacity: .35; box-shadow: none; } }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { margin: 0; font-size: 3.8vh; font-weight: 600; letter-spacing: .05em; color: var(--gold); text-shadow: 0 0 1.5vh rgba(242, 201, 76, .35); }
+  h1 .kuusi { margin-right: .4em; }
+  #taso { font-size: 3.6vh; color: var(--dim); }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 26vw; gap: 2vw; margin-top: 1.5vh; min-height: 0; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #kello { font-size: 30vh; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+           text-shadow: 0 0 3vh rgba(255, 255, 255, .15); }
+  #kello.vahissa { color: var(--red); }
+  #tila { font-size: 3vh; color: var(--dim); height: 4vh; margin-top: .5vh; }
+  .blindit { font-size: 11vh; font-weight: 700; margin-top: 2vh; font-variant-numeric: tabular-nums;
+             background: rgba(200, 16, 46, .88); border: .4vh solid var(--gold); border-radius: 2vh; padding: 1vh 3.5vw 1.6vh;
+             box-shadow: 0 1vh 4vh rgba(0, 0, 0, .45); }
+  .blindit small { display: block; font-size: 2.6vh; font-weight: 500; color: #ffe6b3; letter-spacing: .2em; text-transform: uppercase; }
+  #ante { font-size: 5vh; color: var(--gold); margin-top: .8vh; height: 6vh; }
+  #seuraava { font-size: 3.2vh; color: var(--dim); margin-top: 1.5vh; }
+  #reentry { margin-top: 1.5vh; font-size: 2.8vh; padding: .6vh 1.6vw; border-radius: 99px; border: 2px solid var(--gold); color: var(--gold); }
+  #reentry.kiinni { border-color: var(--line); color: var(--dim); }
+  aside { display: flex; flex-direction: column; gap: 1.6vh; min-height: 0; }
+  .kortti { background: var(--panel); border: 1px solid var(--line); border-top: .5vh solid var(--joulu); border-radius: 1.2vh; padding: 1.6vh 1.4vw;
+           box-shadow: 0 .8vh 3vh rgba(0, 0, 0, .35); }
+  .luvut { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6vh 1vw; }
+  .luku b { display: block; font-size: 5vh; font-variant-numeric: tabular-nums; }
+  .luku span { font-size: 2.1vh; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
+  .otsikko { font-size: 2.1vh; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 1vh; }
+  #palkinnot div { display: flex; justify-content: space-between; font-size: 3vh; padding: .3vh 0; font-variant-numeric: tabular-nums; }
+  #pelaajat { flex: 1; min-height: 0; overflow: hidden; }
+  #lista { columns: 2; column-gap: 1.2vw; font-size: 2.6vh; }
+  #lista div { break-inside: avoid; padding: .25vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lista .ulkona { color: var(--dim); text-decoration: line-through; }
+  #lista .sija { color: var(--gold); text-decoration: none; display: inline-block; min-width: 2.4em; }
+  #vilahdus { position: fixed; inset: 0; background: var(--gold); opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+  #virhe { position: fixed; bottom: 1vh; left: 50%; transform: translateX(-50%); font-size: 2vh; color: var(--red); }
+</style>
+</head>
+<body>
+<canvas id="lumi"></canvas>
+<div id="valot"></div>
+<header><h1><span class="kuusi">🎄</span><span id="nimi">Pokeriturnaus</span> ⭐</h1><div id="taso">Taso –</div></header>
+<main>
+  <section class="center">
+    <div id="kello">--:--</div>
+    <div id="tila"></div>
+    <div class="blindit"><small>Blindit</small><span id="blindit">– / –</span></div>
+    <div id="ante"></div>
+    <div id="seuraava"></div>
+    <div id="reentry"></div>
+  </section>
+  <aside>
+    <div class="kortti luvut">
+      <div class="luku"><b id="jaljella">0</b><span>Pelaajia</span></div>
+      <div class="luku"><b id="sisaan">0</b><span>Sisäänostot</span></div>
+      <div class="luku"><b id="potti">0 €</b><span>Potti</span></div>
+      <div class="luku"><b id="keski">0</b><span>Keskipino</span></div>
+    </div>
+    <div class="kortti"><div class="otsikko">Palkinnot</div><div id="palkinnot"></div></div>
+    <div class="kortti" id="pelaajat"><div class="otsikko">Pelaajat</div><div id="lista"></div></div>
+  </aside>
+</main>
+<div id="vilahdus"></div>
+<div id="virhe"></div>
+<script>
+  var tila = null, ero = 0, edellinenTaso = null, haettu = 0;
+  function $(id) { return document.getElementById(id); }
+  function luku(n) { return Math.round(n).toLocaleString("fi-FI"); }
+  function euro(n) { return (Math.round(n * 100) / 100).toLocaleString("fi-FI") + " €"; }
+  function aika(s) { s = Math.max(0, Math.ceil(s)); var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
+
+  function piippaa() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      var c = new C(), o = c.createOscillator(), g = c.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(c.destination);
+      g.gain.setValueAtTime(0.3, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.2);
+      o.start(); o.stop(c.currentTime + 1.2);
+    } catch (e) {}
+  }
+  function vilauta() { var v = $("vilahdus"); v.style.transition = "none"; v.style.opacity = 0.6;
+    setTimeout(function () { v.style.transition = "opacity 1.5s"; v.style.opacity = 0; }, 50); piippaa(); }
+
+  function piirra() {
+    if (!tila) return;
+    var k = tila.kello, tasot = tila.tasot, i = k.taso, t = tasot[i], n = tasot[i + 1];
+    var jaljella = tila.jaljella;
+    if (k.kaynnissa) jaljella = tila.jaljella - ((Date.now() / 1000 + ero) - tila.nyt);
+    if (k.kaynnissa && jaljella <= 0 && n && Date.now() - haettu > 1000) { haettu = Date.now(); haeTila(); }
+    $("nimi").textContent = tila.nimi;
+    $("taso").textContent = "Taso " + (i + 1) + " / " + tasot.length;
+    $("kello").textContent = aika(jaljella);
+    $("kello").className = k.kaynnissa && jaljella <= 60 ? "vahissa" : "";
+    $("tila").textContent = k.kaynnissa ? "" : "⏸ Tauko";
+    $("blindit").textContent = luku(t.sb) + " / " + luku(t.bb);
+    $("ante").textContent = t.ante ? "BB-ante " + luku(t.ante) : "";
+    $("seuraava").textContent = n ? "Seuraavaksi: " + luku(n.sb) + " / " + luku(n.bb) + (n.ante ? "  ·  ante " + luku(n.ante) : "") : "Viimeinen taso";
+    var re = $("reentry");
+    if (tila.reentry_taso > 0) {
+      re.style.display = "";
+      re.className = tila.reentry_auki ? "" : "kiinni";
+      re.textContent = tila.reentry_auki ? "Re-entry auki tason " + tila.reentry_taso + " loppuun" : "Re-entry suljettu";
+    } else { re.style.display = "none"; }
+    if (edellinenTaso !== null && edellinenTaso !== i) vilauta();
+    edellinenTaso = i;
+  }
+
+  function piirraTiedot() {
+    $("jaljella").textContent = tila.pelaajia_jaljella;
+    $("sisaan").textContent = tila.sisaanostot;
+    $("potti").textContent = euro(tila.potti);
+    $("keski").textContent = luku(tila.keskipino);
+    var p = $("palkinnot"); p.innerHTML = "";
+    tila.palkintosummat.forEach(function (s, j) {
+      var d = document.createElement("div");
+      d.innerHTML = "<span>" + (j + 1) + ".</span><span></span>"; d.lastChild.textContent = euro(s); p.appendChild(d);
+    });
+    var pelissa = tila.pelaajat.filter(function (x) { return !x.ulkona; });
+    var ulkona = tila.pelaajat.filter(function (x) { return x.ulkona; }).sort(function (a, b) { return a.sija - b.sija; });
+    var l = $("lista"); l.innerHTML = "";
+    pelissa.forEach(function (x) { var d = document.createElement("div"); d.textContent = "♠ " + x.nimi + (x.entries > 1 ? " (" + x.entries + ")" : ""); l.appendChild(d); });
+    ulkona.forEach(function (x) {
+      var d = document.createElement("div"); d.className = "ulkona";
+      var s = document.createElement("span"); s.className = "sija"; s.textContent = x.sija + ".";
+      d.appendChild(s); d.appendChild(document.createTextNode(x.nimi)); l.appendChild(d);
+    });
+  }
+
+  function haeTila() {
+    var x = new XMLHttpRequest();
+    x.open("GET", "api/tila?t=" + Date.now());
+    x.onload = function () {
+      try { tila = JSON.parse(x.responseText); ero = tila.nyt - Date.now() / 1000; haettu = Date.now(); $("virhe").textContent = ""; piirraTiedot(); piirra(); }
+      catch (e) {}
+    };
+    x.onerror = function () { $("virhe").textContent = "Ei yhteyttä palvelimeen"; };
+    x.send();
+  }
+  haeTila(); setInterval(haeTila, 3000); setInterval(piirra, 250);
+
+  // Jouluvalot ja kevyt lumisade (vähän hiutaleita, jotta television selain ei kuormitu)
+  (function () {
+    var v = $("valot"); for (var i = 0; i < 28; i++) v.appendChild(document.createElement("i"));
+    var c = $("lumi"), g = c.getContext("2d"), hiutaleet = [], W = 0, H = 0;
+    function koko() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+    koko(); window.addEventListener("resize", koko);
+    for (var j = 0; j < 70; j++) hiutaleet.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.6,
+      n: 0.0006 + Math.random() * 0.0012, h: Math.random() * 6.28 });
+    function sada() {
+      g.clearRect(0, 0, W, H); g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath();
+      for (var k = 0; k < hiutaleet.length; k++) {
+        var f = hiutaleet[k]; f.y += f.n; f.h += 0.01; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+        var x = (f.x + Math.sin(f.h) * 0.01) * W, y = f.y * H; g.moveTo(x + f.r, y); g.arc(x, y, f.r, 0, 6.283);
+      }
+      g.fill(); requestAnimationFrame(sada);
+    }
+    requestAnimationFrame(sada);
+  })();
+</script>
+</body>
+</html>

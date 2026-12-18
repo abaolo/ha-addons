@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Home Assistant -lisäosarepositorio (`repository.yaml` + lisäosakansiot `whatsapp_agent/`, `claude_tyopoyta/`).
+Home Assistant -lisäosarepositorio (`repository.yaml` + lisäosakansiot `whatsapp_agent/`, `claude_tyopoyta/`, `pokeri/`).
 Home Assistant lukee repon `main`-haarasta. Lisäosat näkyvät HA:ssa kohdassa *Apps*.
 Repo on julkinen: älä lisää tänne mitään yksityistä.
 
@@ -60,6 +60,12 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
 - Ei `homeassistant_api`/`hassio_api`/`share`: vain `addon_config` (`/config` = työkansio, `CLAUDE.md` ja `.mcp.json`
   kopioidaan jos puuttuvat) ja `/data` (HOME, Chromium-profiili). Asetus `etaohjaus` → `claude remote-control`.
 - Agentti ei ohita kuvavarmenteita: käyttäjä hoitaa ne paneelissa.
+
+## Pokeriturnaus (`pokeri/`)
+
+- `python:3.12-alpine`, `server.py` (stdlib), tila `/data/turnaus.json`, kello palvelimella (taso vaihtuu itsestään).
+- Portti 8090: `/` = TV-näkymä (joulutyyli, lumisade canvas), `/hallinta` (PIN `hallinta_pin`, jos annettu);
+  ingress (HA-kirjautuminen) näyttää hallinnan. API `api/tila`, `api/toiminto` ({tee: ...}).
 
 ## Säännöt
 

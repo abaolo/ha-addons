@@ -1,0 +1,26 @@
+name: Pokeriturnaus
+version: "0.1.0"
+slug: pokeri
+description: Pokeriturnauksen kello ja pelaajat televisioon (esim. Samsung Frame) ja hallinta puhelimella
+url: https://github.com/abaolo/ha-addons/tree/main/pokeri
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+homeassistant_api: false
+hassio_api: false
+# Hallinta Home Assistantin sivupalkissa (kirjautuminen), TV-näkymä kotiverkossa portissa 8090
+ingress: true
+ingress_port: 8090
+panel_icon: mdi:cards-playing
+panel_title: Pokeri
+ports:
+  8090/tcp: 8090
+ports_description:
+  8090/tcp: TV-näkymä (avaa televisiossa http://<home-assistant>:8090)
+options:
+  hallinta_pin: ""
+schema:
+  hallinta_pin: str?
