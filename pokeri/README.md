@@ -7,6 +7,7 @@ Turnauskello ja pelaajat television selaimeen (esim. Samsung Frame) ja hallinta 
 1. Asenna lisäosa ja käynnistä se.
 2. **Televisio:** avaa Samsungin selain (Internet) ja osoite `http://<home-assistantin IP>:8090`, esim.
    `http://192.168.1.166:8090`. Lisää se kirjanmerkiksi. Näkymä päivittyy itsestään.
+   Jos lumisade tai jouluvalot välkkyvät, käytä osoitetta `http://192.168.1.166:8090/?kevyt` (ilman animaatioita).
 3. **Hallinta:** Home Assistantin sivupalkki → **Pokeri** (myös Tailscalen kautta).
    - Lisää pelaajat, aseta sisäänosto ja aloituspino, paina **Käynnistä**.
    - **Tippui** merkitsee sijoituksen, **Re-entry** palauttaa pelaajan (+sisäänosto) tason 4 loppuun asti,

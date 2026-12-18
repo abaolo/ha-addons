@@ -5,56 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pokeriturnaus</title>
 <style>
-  :root { --bg: #07170f; --panel: rgba(20, 52, 34, .82); --line: #2c5a3c; --fg: #fbf7ee; --dim: #a9c2b0; --gold: #f2c94c; --red: #ff5a4e; --joulu: #c8102e; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; color: var(--fg); font-family: "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
-  html { background: radial-gradient(ellipse at 50% 35%, #134a2b 0%, #0a2817 45%, #05120b 100%); }
-  body { display: flex; flex-direction: column; padding: 4.6vh 2.5vw 2.2vh; position: relative; }
-  #lumi { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  /* Vanhoillekin TV-selaimille (Samsung Tizen): ei CSS-muuttujia, gridiä eikä insetiä. */
+  * { -webkit-box-sizing: border-box; box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: #fbf7ee; font-family: "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
+  html { background: #0a2817; background: radial-gradient(ellipse at 50% 35%, #134a2b 0%, #0a2817 45%, #05120b 100%); }
+  body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+         padding: 4.6vh 2.5vw 2.2vh; position: relative; }
+  #lumi { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
   header, main { position: relative; z-index: 1; }
-  /* Jouluvalot */
-  #valot { position: fixed; top: 0; left: 0; right: 0; height: 4vh; z-index: 2; display: flex; justify-content: space-around;
-           align-items: flex-start; pointer-events: none; }
-  #valot::before { content: ""; position: absolute; top: 0.9vh; left: 0; right: 0; height: 2px; background: #2b3b2f; }
-  #valot i { position: relative; top: 0.9vh; width: 1.1vh; height: 1.7vh; border-radius: 50% 50% 45% 45%; animation: valo 2.4s infinite; }
-  #valot i:nth-child(4n+1) { background: #ff4d4d; color: #ff4d4d; }
-  #valot i:nth-child(4n+2) { background: #ffd34d; color: #ffd34d; animation-delay: .6s; }
-  #valot i:nth-child(4n+3) { background: #4dff88; color: #4dff88; animation-delay: 1.2s; }
-  #valot i:nth-child(4n) { background: #4dc3ff; color: #4dc3ff; animation-delay: 1.8s; }
-  @keyframes valo { 0%, 100% { opacity: 1; box-shadow: 0 0 1.2vh 0.3vh currentColor; } 50% { opacity: .35; box-shadow: none; } }
-  header { display: flex; justify-content: space-between; align-items: baseline; }
-  h1 { margin: 0; font-size: 3.8vh; font-weight: 600; letter-spacing: .05em; color: var(--gold); text-shadow: 0 0 1.5vh rgba(242, 201, 76, .35); }
-  h1 .kuusi { margin-right: .4em; }
-  #taso { font-size: 3.6vh; color: var(--dim); }
-  main { flex: 1; display: grid; grid-template-columns: 1fr 26vw; gap: 2vw; margin-top: 1.5vh; min-height: 0; }
-  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  #kello { font-size: 30vh; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em;
-           text-shadow: 0 0 3vh rgba(255, 255, 255, .15); }
-  #kello.vahissa { color: var(--red); }
-  #tila { font-size: 3vh; color: var(--dim); height: 4vh; margin-top: .5vh; }
-  .blindit { font-size: 11vh; font-weight: 700; margin-top: 2vh; font-variant-numeric: tabular-nums;
-             background: rgba(200, 16, 46, .88); border: .4vh solid var(--gold); border-radius: 2vh; padding: 1vh 3.5vw 1.6vh;
-             box-shadow: 0 1vh 4vh rgba(0, 0, 0, .45); }
+  #valot { position: fixed; top: 0; left: 0; right: 0; height: 4vh; z-index: 2; display: -webkit-flex; display: flex;
+           -webkit-justify-content: space-around; justify-content: space-around; pointer-events: none;
+           border-top: 2px solid #2b3b2f; }
+  #valot i { margin-top: 0.6vh; width: 1.1vh; height: 1.7vh; border-radius: 50% 50% 45% 45%;
+             -webkit-animation: valo 3s infinite; animation: valo 3s infinite; }
+  #valot i:nth-child(4n+1) { background: #ff4d4d; }
+  #valot i:nth-child(4n+2) { background: #ffd34d; -webkit-animation-delay: .75s; animation-delay: .75s; }
+  #valot i:nth-child(4n+3) { background: #4dff88; -webkit-animation-delay: 1.5s; animation-delay: 1.5s; }
+  #valot i:nth-child(4n) { background: #4dc3ff; -webkit-animation-delay: 2.25s; animation-delay: 2.25s; }
+  @-webkit-keyframes valo { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes valo { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  header { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
+           -webkit-align-items: baseline; align-items: baseline; }
+  h1 { margin: 0; font-size: 3.8vh; font-weight: 600; letter-spacing: .05em; color: #f2c94c; }
+  #taso { font-size: 3.6vh; color: #a9c2b0; }
+  main { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; margin-top: 1.5vh; min-height: 0; }
+  .center { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+            -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; }
+  #kello { font-size: 30vh; font-weight: 700; line-height: 1; color: #fbf7ee; }
+  #kello.vahissa { color: #ff5a4e; }
+  #tila { font-size: 3vh; color: #a9c2b0; height: 4vh; margin-top: .5vh; }
+  .blindit { font-size: 11vh; font-weight: 700; margin-top: 2vh; color: #fbf7ee; background: #b30e29;
+             border: .4vh solid #f2c94c; border-radius: 2vh; padding: 1vh 3.5vw 1.6vh; }
   .blindit small { display: block; font-size: 2.6vh; font-weight: 500; color: #ffe6b3; letter-spacing: .2em; text-transform: uppercase; }
-  #ante { font-size: 5vh; color: var(--gold); margin-top: .8vh; height: 6vh; }
-  #seuraava { font-size: 3.2vh; color: var(--dim); margin-top: 1.5vh; }
-  #reentry { margin-top: 1.5vh; font-size: 2.8vh; padding: .6vh 1.6vw; border-radius: 99px; border: 2px solid var(--gold); color: var(--gold); }
-  #reentry.kiinni { border-color: var(--line); color: var(--dim); }
-  aside { display: flex; flex-direction: column; gap: 1.6vh; min-height: 0; }
-  .kortti { background: var(--panel); border: 1px solid var(--line); border-top: .5vh solid var(--joulu); border-radius: 1.2vh; padding: 1.6vh 1.4vw;
-           box-shadow: 0 .8vh 3vh rgba(0, 0, 0, .35); }
-  .luvut { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6vh 1vw; }
-  .luku b { display: block; font-size: 5vh; font-variant-numeric: tabular-nums; }
-  .luku span { font-size: 2.1vh; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
-  .otsikko { font-size: 2.1vh; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 1vh; }
-  #palkinnot div { display: flex; justify-content: space-between; font-size: 3vh; padding: .3vh 0; font-variant-numeric: tabular-nums; }
-  #pelaajat { flex: 1; min-height: 0; overflow: hidden; }
-  #lista { columns: 2; column-gap: 1.2vw; font-size: 2.6vh; }
-  #lista div { break-inside: avoid; padding: .25vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #lista .ulkona { color: var(--dim); text-decoration: line-through; }
-  #lista .sija { color: var(--gold); text-decoration: none; display: inline-block; min-width: 2.4em; }
-  #vilahdus { position: fixed; inset: 0; background: var(--gold); opacity: 0; pointer-events: none; transition: opacity 1.2s; }
-  #virhe { position: fixed; bottom: 1vh; left: 50%; transform: translateX(-50%); font-size: 2vh; color: var(--red); }
+  #ante { font-size: 5vh; color: #f2c94c; margin-top: .8vh; height: 6vh; }
+  #seuraava { font-size: 3.2vh; color: #a9c2b0; margin-top: 1.5vh; }
+  #reentry { margin-top: 1.5vh; font-size: 2.8vh; padding: .6vh 1.6vw; border-radius: 99px; border: 2px solid #f2c94c; color: #f2c94c; }
+  #reentry.kiinni { border-color: #2c5a3c; color: #a9c2b0; }
+  aside { width: 26vw; margin-left: 2vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; min-height: 0; }
+  .kortti { background: #143422; border: 1px solid #2c5a3c; border-top: .5vh solid #c8102e; border-radius: 1.2vh;
+            padding: 1.6vh 1.4vw; margin-bottom: 1.6vh; }
+  .luvut { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+  .luku { width: 50%; padding: .8vh 0; }
+  .luku b { display: block; font-size: 5vh; color: #fbf7ee; }
+  .luku span { font-size: 2.1vh; color: #a9c2b0; text-transform: uppercase; letter-spacing: .1em; }
+  .otsikko { font-size: 2.1vh; color: #a9c2b0; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 1vh; }
+  #palkinnot div { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
+                   font-size: 3vh; padding: .3vh 0; }
+  #pelaajat { -webkit-flex: 1; flex: 1; min-height: 0; overflow: hidden; margin-bottom: 0; }
+  #lista { -webkit-column-count: 2; column-count: 2; -webkit-column-gap: 1.2vw; column-gap: 1.2vw; font-size: 2.6vh; }
+  #lista div { -webkit-column-break-inside: avoid; break-inside: avoid; padding: .25vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lista .ulkona { color: #a9c2b0; text-decoration: line-through; }
+  #lista .sija { color: #f2c94c; text-decoration: none; display: inline-block; min-width: 2.4em; }
+  #vilahdus { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f2c94c; opacity: 0; pointer-events: none; z-index: 3; }
+  #virhe { position: fixed; bottom: 1vh; left: 0; right: 0; text-align: center; font-size: 2vh; color: #ff5a4e; z-index: 3; }
 </style>
 </head>
 <body>
@@ -99,8 +102,8 @@
       o.start(); o.stop(c.currentTime + 1.2);
     } catch (e) {}
   }
-  function vilauta() { var v = $("vilahdus"); v.style.transition = "none"; v.style.opacity = 0.6;
-    setTimeout(function () { v.style.transition = "opacity 1.5s"; v.style.opacity = 0; }, 50); piippaa(); }
+  function vilauta() { var v = $("vilahdus"); v.style.webkitTransition = v.style.transition = "none"; v.style.opacity = 0.6;
+    setTimeout(function () { v.style.webkitTransition = v.style.transition = "opacity 1.5s"; v.style.opacity = 0; }, 50); piippaa(); }
 
   function piirra() {
     if (!tila) return;
@@ -161,21 +164,22 @@
 
   // Jouluvalot ja kevyt lumisade (vähän hiutaleita, jotta television selain ei kuormitu)
   (function () {
+    if (/kevyt/.test(location.search)) { $("lumi").style.display = "none"; $("valot").style.display = "none"; return; }
     var v = $("valot"); for (var i = 0; i < 28; i++) v.appendChild(document.createElement("i"));
     var c = $("lumi"), g = c.getContext("2d"), hiutaleet = [], W = 0, H = 0;
     function koko() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
     koko(); window.addEventListener("resize", koko);
-    for (var j = 0; j < 70; j++) hiutaleet.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.6,
-      n: 0.0006 + Math.random() * 0.0012, h: Math.random() * 6.28 });
+    for (var j = 0; j < 45; j++) hiutaleet.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.6,
+      n: 0.0018 + Math.random() * 0.0036, h: Math.random() * 6.28 });
     function sada() {
       g.clearRect(0, 0, W, H); g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath();
       for (var k = 0; k < hiutaleet.length; k++) {
-        var f = hiutaleet[k]; f.y += f.n; f.h += 0.01; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+        var f = hiutaleet[k]; f.y += f.n; f.h += 0.03; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
         var x = (f.x + Math.sin(f.h) * 0.01) * W, y = f.y * H; g.moveTo(x + f.r, y); g.arc(x, y, f.r, 0, 6.283);
       }
-      g.fill(); requestAnimationFrame(sada);
+      g.fill(); setTimeout(sada, 50);  // ~20 päivitystä sekunnissa: kevyt TV:n prosessorille, ei välkettä
     }
-    requestAnimationFrame(sada);
+    sada();
   })();
 </script>
 </body>
