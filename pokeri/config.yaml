@@ -1,5 +1,5 @@
 name: Pokeriturnaus
-version: "0.1.1"
+version: "0.1.2"
 slug: pokeri
 description: Pokeriturnauksen kello ja pelaajat televisioon (esim. Samsung Frame) ja hallinta puhelimella
 url: https://github.com/abaolo/ha-addons/tree/main/pokeri

@@ -57,6 +57,9 @@
   #lista .ulkona { color: #a9c2b0; text-decoration: line-through; }
   #lista .sija { color: #f2c94c; text-decoration: none; display: inline-block; min-width: 2.4em; }
   #vilahdus { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f2c94c; opacity: 0; pointer-events: none; z-index: 3; }
+  #aanet { position: fixed; right: 2.5vw; bottom: 2.5vh; z-index: 4; font-size: 2.6vh; padding: 1.2vh 1.6vw; border-radius: 1vh;
+           background: #c8102e; color: #fbf7ee; border: .3vh solid #f2c94c; cursor: pointer; }
+  #aanet.paalla { background: #143422; }
   #virhe { position: fixed; bottom: 1vh; left: 0; right: 0; text-align: center; font-size: 2vh; color: #ff5a4e; z-index: 3; }
 </style>
 </head>
@@ -86,6 +89,7 @@
 </main>
 <div id="vilahdus"></div>
 <div id="virhe"></div>
+<button id="aanet" onclick="otaAanet()">🔔 Ota äänet käyttöön</button>
 <script>
   var tila = null, ero = 0, edellinenTaso = null, haettu = 0;
   function $(id) { return document.getElementById(id); }
@@ -93,14 +97,39 @@
   function euro(n) { return (Math.round(n * 100) / 100).toLocaleString("fi-FI") + " €"; }
   function aika(s) { s = Math.max(0, Math.ceil(s)); var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
 
+  // Kellonsoitto (kolme sävelä) WAV-tiedostona: toimii myös vanhoissa TV-selaimissa <audio>-elementillä.
+  // Selaimet soittavat ääntä vasta, kun sivulla on painettu jotain: siksi "Ota äänet käyttöön" -painike.
+  var aani = null, aaniPaalla = false;
+  function teeKello() {
+    var rate = 22050, savelet = [[1318.5, 0], [1046.5, 0.28], [784, 0.56]], kesto = 2.2, n = Math.floor(rate * kesto);
+    var buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+    function s(o, txt) { for (var i = 0; i < txt.length; i++) d.setUint8(o + i, txt.charCodeAt(i)); }
+    s(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); s(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true);
+    d.setUint16(22, 1, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true);
+    d.setUint16(34, 16, true); s(36, "data"); d.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) {
+      var tt = i / rate, v = 0;
+      for (var k = 0; k < savelet.length; k++) {
+        var a = tt - savelet[k][1];
+        if (a >= 0) v += (Math.sin(6.2832 * savelet[k][0] * a) + 0.3 * Math.sin(6.2832 * savelet[k][0] * 2.01 * a)) * Math.exp(-3.2 * a);
+      }
+      d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * 0.28)) * 32767, true);
+    }
+    var bin = "", u = new Uint8Array(buf);
+    for (var j = 0; j < u.length; j += 8192) bin += String.fromCharCode.apply(null, u.subarray(j, j + 8192));
+    return "data:audio/wav;base64," + btoa(bin);
+  }
   function piippaa() {
+    if (!aani) return;
+    try { aani.currentTime = 0; var p = aani.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function otaAanet() {
     try {
-      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      var c = new C(), o = c.createOscillator(), g = c.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(c.destination);
-      g.gain.setValueAtTime(0.3, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.2);
-      o.start(); o.stop(c.currentTime + 1.2);
-    } catch (e) {}
+      if (!aani) aani = new Audio(teeKello());
+      aani.volume = 1; piippaa(); aaniPaalla = true;
+      $("aanet").textContent = "🔔 Äänet päällä"; $("aanet").className = "paalla";
+      setTimeout(function () { $("aanet").style.display = "none"; }, 4000);
+    } catch (e) { $("aanet").textContent = "Ääniä ei voi toistaa tässä selaimessa"; }
   }
   function vilauta() { var v = $("vilahdus"); v.style.webkitTransition = v.style.transition = "none"; v.style.opacity = 0.6;
     setTimeout(function () { v.style.webkitTransition = v.style.transition = "opacity 1.5s"; v.style.opacity = 0; }, 50); piippaa(); }
