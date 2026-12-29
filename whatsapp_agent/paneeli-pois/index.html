@@ -1,14 +1,33 @@
 <!doctype html>
 <html lang="fi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>S-kaupat</title>
-<style>body{font-family:sans-serif;margin:24px;line-height:1.5;color:#e1e1e1;background:#111}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kotiapuri</title>
+<style>html,body{margin:0;height:100%;background:#111;color:#e1e1e1;font-family:sans-serif}
+  iframe{border:0;width:100%;height:100%;display:block}
+  #ohje{margin:24px;line-height:1.5}</style></head>
 <body>
-<h2>S-kaupat-selain ei ole päällä</h2>
-<p>Avaa <b>Asetukset → Apps → WhatsApp Agent → Asetukset</b>, laita <b>skaupat_selain</b> päälle ja tallenna.
-Lisäosa käynnistyy uudelleen. Avaa sitten tämä paneeli uudelleen ja kirjaudu S-kauppaan.</p>
+<!-- Kun WhatsApp-linkitys on kesken, näytetään linkityssivu; muuten ohje (S-kaupat-selain ei ole päällä). -->
+<iframe id="ruutu" class="piilo" style="display:none"></iframe>
+<div id="ohje">
+  <h2>S-kaupat-selain ei ole päällä</h2>
+  <p>Avaa <b>Asetukset → Apps → WhatsApp Agent → Asetukset</b>, laita <b>skaupat_selain</b> päälle ja tallenna.
+  Lisäosa käynnistyy uudelleen. Avaa sitten tämä paneeli uudelleen ja kirjaudu S-kauppaan.</p>
+</div>
 <script>
-  // WhatsApp-linkitys kesken: näytetään QR-koodi
-  fetch("whatsapp-qr.png", { method: "HEAD", cache: "no-store" }).then(r => { if (r.ok) location.replace("qr.html"); }).catch(() => {});
+  var tila = null;
+  async function linkitysKesken() {
+    try { if ((await fetch("whatsapp-code.txt?t=" + Date.now(), { cache: "no-store" })).ok) return true; } catch (e) {}
+    try { if ((await fetch("whatsapp-qr.png?t=" + Date.now(), { method: "HEAD", cache: "no-store" })).ok) return true; } catch (e) {}
+    return false;
+  }
+  async function tarkista() {
+    var halua = (await linkitysKesken()) ? "link" : "ohje";
+    if (halua === tila) return;
+    tila = halua;
+    var f = document.getElementById("ruutu"), o = document.getElementById("ohje");
+    if (halua === "link") { f.src = "qr.html"; f.style.display = "block"; o.style.display = "none"; }
+    else { f.style.display = "none"; o.style.display = "block"; }
+  }
+  tarkista(); setInterval(tarkista, 3000);
 </script>
 </body>
 </html>

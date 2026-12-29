@@ -3901,7 +3901,7 @@ async def qr_watchdog() -> None:
         if wa_state["connected"] or not qr_at or now - qr_at < raja:
             continue
         log.warning("QR-linkitys vanheni ilman skannausta; aloitetaan uusi linkitysjakso (uudet koodit).")
-        clear_qr()
+        # Koodia/QR:ää ei poisteta: paneeli pysyy linkitysnäkymässä, ja uusi jakso ylikirjoittaa ne.
         try:
             await sk_close_browser()
         except Exception:

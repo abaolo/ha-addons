@@ -16,7 +16,9 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
 - WhatsApp: `neonize==0.10.0` (async `neonize.aioze`), linkitetty laite. Linkitys puhelinnumerolla, kun asetus
   `agentin_numero` on annettu: `wa.PairPhone` → 8-merkkinen koodi paneeliin (`whatsapp-code.txt`), ei QR:ää eikä
   toista laitetta. Muuten QR-koodi → `/share/agent/whatsapp_qr.png` ja Kotiapuri-selain-paneeliin (`qr.html`,
-  etälinkitys Tailscalen yli); uloskirjautuessa istunto poistetaan ja uusi QR/koodi,
+  etälinkitys Tailscalen yli). Paneeli (`novnc-index.html`/`paneeli-pois/index.html`) on iframe-ohjain, joka
+  vaihtaa itsestään linkitysnäkymän ja S-kaupat-selaimen välillä (pollaa koodi-/QR-tiedostoja 3 s välein);
+  koodi/QR säilyy linkitysjaksojen yli, poistetaan vasta `on_connected`/`on_paired`. Uloskirjautuessa istunto poistetaan ja uusi QR/koodi,
   istunto `/data/whatsapp.sqlite3`. Prepaid-numero, koska tapa rikkoo WhatsAppin ehtoja.
 - LLM: Claude API, malli asetuksesta `model`.
 - Ääniviestit: `transcribe()`, Groq Whisper large-v3 (ilmainen) tai OpenAI, asetukset `stt_palvelu`, `stt_api_key`.

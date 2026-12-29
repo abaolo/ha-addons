@@ -1,16 +1,29 @@
 <!doctype html>
 <html lang="fi">
-<head><meta charset="utf-8"><title>S-kaupat</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kotiapuri-selain</title>
+<style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head>
 <body>
-<p>Avataan S-kaupat-selainta…</p>
+<!--
+  Ohjaa paneelia itsestään: kun WhatsApp-linkitys on kesken (koodi tai QR olemassa), näytetään linkityssivu;
+  muuten S-kaupat-selain (noVNC). Vaihtuu automaattisesti ilman sivun avaamista uudelleen.
+-->
+<iframe id="ruutu" allow="clipboard-read; clipboard-write"></iframe>
 <script>
-  // Home Assistantin paneeli (ingress) on polun /api/hassio_ingress/<tunnus>/ alla, joten noVNC:n
-  // websocket-polku annetaan suhteessa tähän sivuun.
-  const base = location.pathname.replace(/[^/]*$/, "");
-  const path = (base + "websockify").replace(/^\//, "");
-  fetch(base + "whatsapp-qr.png", { method: "HEAD", cache: "no-store" })
-    .then(r => r.ok ? location.replace(base + "qr.html") : avaa()).catch(avaa);
-  function avaa() { location.replace(base + "vnc.html?autoconnect=1&reconnect=1&resize=scale&path=" + encodeURIComponent(path)); }
+  var base = location.pathname.replace(/[^/]*$/, "");
+  var vnc = base + "vnc.html?autoconnect=1&reconnect=1&resize=scale&path="
+            + encodeURIComponent((base + "websockify").replace(/^\//, ""));
+  var tila = null;
+  async function linkitysKesken() {
+    try { if ((await fetch(base + "whatsapp-code.txt?t=" + Date.now(), { cache: "no-store" })).ok) return true; } catch (e) {}
+    try { if ((await fetch(base + "whatsapp-qr.png?t=" + Date.now(), { method: "HEAD", cache: "no-store" })).ok) return true; } catch (e) {}
+    return false;
+  }
+  async function tarkista() {
+    var halua = (await linkitysKesken()) ? "link" : "vnc";
+    if (halua !== tila) { tila = halua; document.getElementById("ruutu").src = (halua === "link" ? base + "qr.html" : vnc); }
+  }
+  tarkista(); setInterval(tarkista, 3000);
 </script>
 </body>
 </html>
