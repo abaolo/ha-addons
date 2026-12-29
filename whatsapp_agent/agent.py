@@ -41,6 +41,9 @@ FILES_ROOT.mkdir(parents=True, exist_ok=True)
 QR_FILE = FILES_ROOT / "whatsapp_qr.png"  # avaa Samballa ja skannaa puhelimella
 # Sama koodi näkyy myös Home Assistantin paneelissa (Kotiapuri-selain), jotta linkitys onnistuu etänä
 QR_PANEL_FILES = (Path("/usr/share/novnc/whatsapp-qr.png"), Path("/app/paneeli-pois/whatsapp-qr.png"))
+# Linkitys puhelinnumerolla (helpompi kuin QR: 8-merkkinen koodi, ei toista laitetta). Numero asetuksista.
+AGENT_NUMBER = re.sub(r"\D", "", OPTIONS.get("agentin_numero") or "")
+CODE_PANEL_FILES = (Path("/usr/share/novnc/whatsapp-code.txt"), Path("/app/paneeli-pois/whatsapp-code.txt"))
 TRASH_DIR = "roskakori"  # poistetut tiedostot; käyttäjä tyhjentää itse
 INBOX_DIR = "saapuneet"  # WhatsAppin kautta lähetetyt tiedostot tallentuvat tänne
 ALLOWED_NUMBERS = set(OPTIONS["allowed_numbers"])
@@ -3891,8 +3894,11 @@ async def qr_watchdog() -> None:
     tule. Jos koodi ei ole uusiutunut 45 sekuntiin eikä yhteyttä ole, aloitetaan uusi linkitysjakso."""
     while True:
         await asyncio.sleep(15)
+        now = asyncio.get_running_loop().time()
         qr_at = wa_state["qr_at"]
-        if wa_state["connected"] or not qr_at or asyncio.get_running_loop().time() - qr_at < 45:
+        # Koodilinkityksessä annetaan enemmän aikaa syöttää koodi ennen kuin aloitetaan uusi jakso.
+        raja = 170 if wa_state.get("code_at") else 45
+        if wa_state["connected"] or not qr_at or now - qr_at < raja:
             continue
         log.warning("QR-linkitys vanheni ilman skannausta; aloitetaan uusi linkitysjakso (uudet koodit).")
         clear_qr()
@@ -3904,8 +3910,31 @@ async def qr_watchdog() -> None:
         os.execv(sys.executable, [sys.executable, "-u", os.path.abspath(__file__)])
 
 
+async def request_pair_code() -> None:
+    """Pyytää WhatsAppilta 8-merkkisen linkityskoodin agentin numerolle ja näyttää sen paneelissa."""
+    try:
+        code = await wa.PairPhone(AGENT_NUMBER, True)  # True = näytä ilmoitus linkitettävässä puhelimessa
+    except Exception:
+        log.exception("Linkityskoodin pyyntö epäonnistui; käytetään QR-koodia.")
+        return
+    code = (code or "").strip()
+    pretty = code[:4] + "-" + code[4:] if len(code) == 8 else code
+    wa_state["code_at"] = asyncio.get_running_loop().time()
+    for pf in CODE_PANEL_FILES:
+        try:
+            if pf.parent.exists():
+                pf.write_text(pretty)
+        except OSError:
+            pass
+    log.info("WhatsApp-linkityskoodi: %s – avaa agentin puhelimen WhatsApp → Linkitetyt laitteet → Linkitä laite "
+             "→ 'Linkitä puhelinnumerolla' ja syötä koodi. Koodi näkyy myös Kotiapuri-selain-paneelissa.", pretty)
+
+
 async def on_qr(client: NewAClient, data: bytes) -> None:
     wa_state["qr_at"] = asyncio.get_running_loop().time()
+    if AGENT_NUMBER and not wa_state.get("code_tried"):
+        wa_state["code_tried"] = True  # vain kerran per yhteys (prosessi käynnistyy uudelleen jokaisella jaksolla)
+        asyncio.create_task(request_pair_code())
     segno.make_qr(data).save(str(QR_FILE), scale=8)
     for p in QR_PANEL_FILES:
         try:
@@ -3928,7 +3957,10 @@ async def on_paired(client: NewAClient, ev: PairStatusEv) -> None:
 
 def clear_qr() -> None:
     QR_FILE.unlink(missing_ok=True)
+    wa_state["code_at"] = 0
     for p in QR_PANEL_FILES:
+        p.unlink(missing_ok=True)
+    for p in CODE_PANEL_FILES:
         p.unlink(missing_ok=True)
 
 

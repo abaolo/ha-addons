@@ -13,8 +13,10 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
 ## WhatsApp Agent (`whatsapp_agent/`)
 
 - Docker `python:3.12-slim-bookworm`, `agent.py` + `run.sh` (S-kaupat-selaimen virtuaalinäyttö, VNC, noVNC-paneeli).
-- WhatsApp: `neonize==0.10.0` (async `neonize.aioze`), linkitetty laite. QR-koodi → `/share/agent/whatsapp_qr.png`
-  ja Kotiapuri-selain-paneeliin (`qr.html`, etälinkitys Tailscalen yli); uloskirjautuessa istunto poistetaan ja uusi QR,
+- WhatsApp: `neonize==0.10.0` (async `neonize.aioze`), linkitetty laite. Linkitys puhelinnumerolla, kun asetus
+  `agentin_numero` on annettu: `wa.PairPhone` → 8-merkkinen koodi paneeliin (`whatsapp-code.txt`), ei QR:ää eikä
+  toista laitetta. Muuten QR-koodi → `/share/agent/whatsapp_qr.png` ja Kotiapuri-selain-paneeliin (`qr.html`,
+  etälinkitys Tailscalen yli); uloskirjautuessa istunto poistetaan ja uusi QR/koodi,
   istunto `/data/whatsapp.sqlite3`. Prepaid-numero, koska tapa rikkoo WhatsAppin ehtoja.
 - LLM: Claude API, malli asetuksesta `model`.
 - Ääniviestit: `transcribe()`, Groq Whisper large-v3 (ilmainen) tai OpenAI, asetukset `stt_palvelu`, `stt_api_key`.

@@ -3,31 +3,87 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WhatsApp-linkitys</title>
 <style>
   body{font-family:sans-serif;margin:0;padding:16px;background:#111;color:#e1e1e1;text-align:center;line-height:1.5}
-  img{width:min(80vw,360px);box-sizing:border-box;background:#fff;padding:12px;border-radius:12px}
-  .ohje{max-width:480px;margin:12px auto;text-align:left}
+  h2{margin:8px 0}
+  .koodi{font-size:9vw;white-space:nowrap;font-weight:700;letter-spacing:.08em;color:#25d366;margin:12px 0;
+         font-variant-numeric:tabular-nums}
+  @media(min-width:520px){.koodi{font-size:48px}}
+  .laatikko{max-width:520px;margin:0 auto;background:#182018;border:1px solid #2a3d2a;border-radius:14px;padding:16px}
+  .ohje{max-width:520px;margin:14px auto;text-align:left}
+  .ohje b{color:#fff}
+  img{width:min(70vw,300px);box-sizing:border-box;background:#fff;padding:12px;border-radius:12px}
+  .vaihtoehto{color:#8fa89a;font-size:14px;margin-top:22px}
   a{color:#8ab4f8}
+  .piilo{display:none}
 </style></head>
 <body>
 <h2>Linkitä Kotiapuri WhatsAppiin</h2>
-<div id="tila"><img id="qr" alt="QR-koodi"></div>
-<div class="ohje">
-  <ol>
-    <li>Avaa <b>agentin puhelimen</b> WhatsApp.</li>
-    <li>Asetukset → <b>Linkitetyt laitteet</b> → <b>Linkitä laite</b>.</li>
-    <li>Skannaa yllä oleva koodi. Koodi vaihtuu noin 20 sekunnin välein ja päivittyy tähän itsestään.</li>
-  </ol>
+
+<!-- Puhelinnumerolla: 8-merkkinen koodi (helpoin, toimii yhdellä puhelimella) -->
+<div id="koodialue" class="piilo">
+  <div class="laatikko">
+    <div>Syötä tämä koodi agentin puhelimen WhatsAppiin:</div>
+    <div class="koodi" id="koodi">····-····</div>
+  </div>
+  <div class="ohje">
+    <ol>
+      <li>Avaa <b>agentin puhelimen</b> WhatsApp.</li>
+      <li><b>Asetukset → Linkitetyt laitteet → Linkitä laite</b>.</li>
+      <li>Napauta alhaalta <b>Linkitä puhelinnumerolla</b>.</li>
+      <li>Syötä yllä oleva koodi (ilman viivaa). Koodi on voimassa noin 2 minuuttia ja päivittyy tähän itsestään.</li>
+    </ol>
+  </div>
 </div>
+
+<!-- QR-koodi: vaihtoehto, kun on toinen laite skannaamaan -->
+<div id="qralue" class="piilo">
+  <div><img id="qr" alt="QR-koodi"></div>
+  <div class="ohje">
+    <ol>
+      <li>Avaa <b>agentin puhelimen</b> WhatsApp.</li>
+      <li><b>Asetukset → Linkitetyt laitteet → Linkitä laite</b>.</li>
+      <li>Skannaa koodi <b>toisen laitteen</b> näytöltä (ei voi skannata samalta puhelimelta).</li>
+    </ol>
+  </div>
+</div>
+
+<div id="valmis" class="piilo">
+  <p><b>✅ Linkitetty</b> (tai linkitystä ei ole juuri nyt käynnissä). Agentti on valmis, jos lisäosan lokissa lukee
+  <i>Yhdistetty WhatsAppiin</i>.</p>
+  <p><a href="index.html">Takaisin paneeliin</a></p>
+</div>
+
+<div id="vaihto" class="vaihtoehto piilo"></div>
+
 <script>
-  const img = document.getElementById("qr"), tila = document.getElementById("tila");
-  async function paivita() {
-    try {
-      const r = await fetch("whatsapp-qr.png?t=" + Date.now(), { cache: "no-store" });
-      if (r.ok) { img.src = URL.createObjectURL(await r.blob()); return; }
-    } catch (e) {}
-    tila.innerHTML = "<p><b>✅ Linkitetty</b> (tai koodia ei vielä ole). Agentti on valmis, jos lokissa lukee " +
-      "'Yhdistetty WhatsAppiin'.</p><p><a href='index.html'>Takaisin paneeliin</a></p>";
+  var tilat = { koodi: id("koodialue"), qr: id("qralue"), valmis: id("valmis") };
+  function id(x){ return document.getElementById(x); }
+  function nayta(mika){ for (var k in tilat) tilat[k].className = (k === mika ? "" : "piilo"); }
+
+  async function haeKoodi(){
+    try { var r = await fetch("whatsapp-code.txt?t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) { var c = (await r.text()).trim(); if (c) return c; } } catch (e) {}
+    return "";
   }
-  paivita(); setInterval(() => { if (document.getElementById("qr")) paivita(); }, 4000);
+  async function onkoQr(){
+    try { var r = await fetch("whatsapp-qr.png?t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) { id("qr").src = URL.createObjectURL(await r.blob()); return true; } } catch (e) {}
+    return false;
+  }
+  async function paivita(){
+    var koodi = await haeKoodi();
+    var qr = await onkoQr();
+    var v = id("vaihto");
+    if (koodi) {
+      id("koodi").textContent = koodi; nayta("koodi");
+      v.className = "vaihtoehto"; v.innerHTML = qr ? "Tai skannaa QR-koodi toisella laitteella: <a href='#' id='linkki'>näytä</a>" : "";
+      if (qr) id("linkki").onclick = function(e){ e.preventDefault(); nayta("qr"); v.innerHTML = "<a href='#' onclick='event.preventDefault();location.reload()'>Takaisin koodiin</a>"; };
+    } else if (qr) {
+      nayta("qr"); v.className = "piilo";
+    } else {
+      nayta("valmis"); v.className = "piilo";
+    }
+  }
+  paivita(); setInterval(paivita, 4000);
 </script>
 </body>
 </html>
