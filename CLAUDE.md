@@ -13,7 +13,7 @@ Repo on julkinen: älä lisää tänne mitään yksityistä.
 ## WhatsApp Agent (`whatsapp_agent/`)
 
 - Docker `python:3.12-slim-bookworm`, `agent.py` + `run.sh` (S-kaupat-selaimen virtuaalinäyttö, VNC, noVNC-paneeli).
-- WhatsApp: `neonize==0.10.0` (async `neonize.aioze`), linkitetty laite. Linkitys puhelinnumerolla, kun asetus
+- WhatsApp: `neonize==0.15.0` (async `neonize.aioze`), linkitetty laite. Linkitys puhelinnumerolla, kun asetus
   `agentin_numero` on annettu: `wa.PairPhone` → 8-merkkinen koodi paneeliin (`whatsapp-code.txt`), ei QR:ää eikä
   toista laitetta. Muuten QR-koodi → `/share/agent/whatsapp_qr.png` ja Kotiapuri-selain-paneeliin (`qr.html`,
   etälinkitys Tailscalen yli). Paneeli (`novnc-index.html`/`paneeli-pois/index.html`) on iframe-ohjain, joka
