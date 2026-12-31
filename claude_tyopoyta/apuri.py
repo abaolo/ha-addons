@@ -38,7 +38,7 @@ def current_display() -> str:
     except OSError:
         return "tietokone"
 KEYS = {"y", "n", "Enter", "Escape", "Up", "Down", "Left", "Right", "Tab", "BTab", "C-c", "C-d", "BSpace", "Space"}
-URL_RE = re.compile(r"https?://[^\s<>\"'`]+")
+URLCHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%")
 
 
 def tmux(*args: str) -> str:
@@ -46,15 +46,35 @@ def tmux(*args: str) -> str:
 
 
 def links() -> list[str]:
-    # -J yhdistää rivitetyt rivit, jolloin pitkät osoitteet tulevat kokonaisina
-    text = tmux("capture-pane", "-p", "-J", "-S", "-300", "-t", TARGET)
+    """Poimii päätteestä osoitteet. Kapealla puhelinnäytöllä pitkä linkki rivittyy, joten rivitetyt palat
+    kootaan takaisin yhdeksi: https://-alusta eteenpäin ja seuraavat rivit, joissa on vain URL-merkkejä
+    (ei välilyöntejä). tmux -J ei aina yhdistä sovelluksen omaa rivitystä, siksi kootaan itse."""
+    text = tmux("capture-pane", "-p", "-S", "-400", "-t", TARGET)
+    lines = text.split("\n")
+    frags = []
+    i = 0
+    while i < len(lines):
+        m = re.search(r"https?://", lines[i])
+        if not m:
+            i += 1
+            continue
+        frag = lines[i][m.start():].rstrip()
+        j = i + 1
+        while j < len(lines) and len(frag) < 4000:
+            s = lines[j].strip()
+            if s and " " not in s and all(c in URLCHARS for c in s):
+                frag += s  # rivitetyn osoitteen jatko (ei välilyöntejä, pelkkiä URL-merkkejä)
+                j += 1
+            else:
+                break
+        frags.append(frag.rstrip(".,);]"))
+        i = j if j > i + 1 else i + 1
     seen, out = set(), []
-    for url in reversed(URL_RE.findall(text)):
-        url = url.rstrip(".,);]")
+    for url in reversed(frags):  # uusin ensin
         if url not in seen:
             seen.add(url)
             out.append(url)
-    return out[:20]  # uusin ensin
+    return out[:20]
 
 
 class Handler(BaseHTTPRequestHandler):
